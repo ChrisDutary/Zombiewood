@@ -1,22 +1,24 @@
 #include "frontend/setup.h"
 
-#include <windows.h>
-#include <commdlg.h>
-
 #include <GLES2/gl2.h>
-#include <SDL_syswm.h>
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "backends/imgui_impl_opengl3.h"
 #include "backends/imgui_impl_sdl2.h"
 #include "core/config.h"
 #include "core/log.h"
 #include "core/paths.h"
+#include "frontend/i18n.h"
+#include "frontend/platform.h"
+#include "frontend/png.h"
 #include "frontend/settings.h"
 #include "imgui.h"
 #include "installer/installer.h"
@@ -25,37 +27,30 @@ namespace zw {
 namespace fs = std::filesystem;
 namespace {
 
-HWND Hwnd(SDL_Window* w) {
-  SDL_SysWMinfo info;
-  SDL_VERSION(&info.version);
-  return w && SDL_GetWindowWMInfo(w, &info) ? info.info.win.window : nullptr;
-}
-
-std::vector<fs::path> OpenDialog(SDL_Window* owner, const wchar_t* title, const wchar_t* filter, bool multi) {
-  std::vector<wchar_t> buf(32768, L'\0');
-  OPENFILENAMEW ofn{};
-  ofn.lStructSize = sizeof ofn;
-  ofn.hwndOwner = Hwnd(owner);
-  ofn.lpstrFilter = filter;
-  ofn.lpstrFile = buf.data();
-  ofn.nMaxFile = static_cast<DWORD>(buf.size());
-  ofn.lpstrTitle = title;
-  ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_NOCHANGEDIR | (multi ? OFN_ALLOWMULTISELECT : 0);
-  std::vector<fs::path> out;
-  if (!GetOpenFileNameW(&ofn)) return out;
-  // Multi: "carpeta\0fich1\0fich2\0\0"; uno solo: "ruta completa\0\0".
-  const wchar_t* p = buf.data();
-  const fs::path first(p);
-  p += wcslen(p) + 1;
-  if (!*p) {
-    out.push_back(first);
-    return out;
-  }
-  for (; *p; p += wcslen(p) + 1) out.push_back(first / p);
-  return out;
-}
-
 std::string U8(const fs::path& p) { return PathToUtf8(p); }
+
+// El instalador (zw_installer) no depende del frontend y escribe sus mensajes en espanol, con nombres de archivo y
+// numeros intercalados: aqui se traducen por fragmentos para mostrarlos en el asistente. El log queda como estaba.
+std::string TrInstaller(std::string msg) {
+  static const char* const kParts[] = {
+      "cancelado por el usuario", "no se puede abrir ", "lectura fuera del fichero (ZIP danado?)",
+      "no es un ZIP/APK valido (sin directorio central)", "cabecera local ZIP invalida: ", "metodo ZIP ", " no soportado",
+      "datos deflate corruptos", "entrada truncada", "CRC incorrecto (APK danado o incompleto)", "CRC incorrecto (APK danado)",
+      " truncado", "no se puede escribir ", "disco lleno o error de escritura: ", "Extrayendo ", "Copiando ", "Leyendo el APK",
+      "el APK no contiene ", " no contiene ", " (no es Zombiewood?)", " ni assets/", "falta el OBB principal (",
+      "Elige el APK grande (con ", ") o indica los .obb.", "falta el OBB de parche (", "el juego arrancara sin el.",
+      "OBB no esperado (otra version?): ", "OBB main con SHA-256 desconocido: version distinta o archivo danado.",
+      "OBB patch con SHA-256 desconocido: version distinta o archivo danado.", " tiene un SHA-256 desconocido (",
+      "no es la version ", " soportada; puede no funcionar.", "libgenerator.so distinto del esperado (no lo usa el port).",
+      "infoversion.txt dice ", " (soportada: "};
+  for (const char* es : kParts) {
+    const char* tr = T(es);
+    if (tr == es) continue;
+    const std::size_t n = std::char_traits<char>::length(es);
+    for (std::size_t i = msg.find(es); i != std::string::npos; i = msg.find(es, i + std::char_traits<char>::length(tr))) msg.replace(i, n, tr);
+  }
+  return msg;
+}
 
 class SetupUi {
  public:
@@ -90,6 +85,7 @@ class SetupUi {
       if (state_ == State::Installing && prog_.finished) {
         worker_.join();
         state_ = res_.ok ? State::Done : State::Error;
+        path_focused_ = false;
         if (res_.ok) OnInstalled();
         if (quit_) break;
         // --install sin avisos: continuar directamente.
@@ -119,20 +115,22 @@ class SetupUi {
     log::Info("setup: APK {}: zip {}, lib {}, archiveObbCache {} partes, game.apk {}, videos {}", U8(apk), info.ok, info.has_lib,
               info.obb_cache_parts, info.has_inner_apk, info.has_videos);
     if (!info.ok || !info.error.empty()) {
-      Fail("El archivo elegido no es un APK de Zombiewood valido:\n" + (info.error.empty() ? std::string("ZIP ilegible") : info.error));
+      Fail(T("El archivo elegido no es un APK de Zombiewood valido:\n") + (info.error.empty() ? std::string(T("ZIP ilegible")) : info.error));
       return;
     }
     if (!info.has_obb_cache && obbs.empty()) {
       obbs = installer::FindObbsNear(apk);
       if (obbs.empty()) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Zombiewood",
-                                 "Este APK no trae los datos (OBB).\n\nElige ahora los archivos main.1501...obb y "
-                                 "patch.15325...obb de tu copia del juego (normalmente en Android/obb/"
-                                 "com.gameloft.android.ANMP.GloftZOHM).",
+                                 T("Este APK no trae los datos (OBB).\n\nElige ahora los archivos main.1501...obb y "
+                                   "patch.15325...obb de tu copia del juego (normalmente en Android/obb/"
+                                   "com.gameloft.android.ANMP.GloftZOHM)."),
                                  win_);
         obbs = PickObbDialog(win_);
         if (obbs.empty()) {
-          Fail("Sin los archivos .obb no se puede instalar el juego.");
+          Fail(platform::HasFileDialog() ? T("Sin los archivos .obb no se puede instalar el juego.")
+                                         : T("Sin los archivos .obb no se puede instalar el juego.\nCopia main.1501...obb y "
+                                             "patch.15325...obb junto al APK (o usa --obb=<archivo>) y vuelve a intentarlo."));
           return;
         }
       }
@@ -150,6 +148,7 @@ class SetupUi {
     res_ = {};
     res_.error = std::move(msg);
     state_ = State::Error;
+    path_focused_ = false;  // Enter desactiva el campo de texto: devolverle el foco para corregir la ruta sin clic
     log::Error("setup: {}", res_.error);
   }
 
@@ -164,6 +163,39 @@ class SetupUi {
     s_.Save();  // escribe todas las claves con sus valores (documenta las opciones al usuario)
   }
 
+  // Campo de texto para escribir o pegar (Ctrl+V) la ruta del APK. Es la unica via cuando no hay dialogo nativo
+  // (Linux sin zenity ni kdialog); en el resto de casos no se muestra. `with_exit`: anadir el boton Salir.
+  void PathField(float w, bool with_exit) {
+    if (platform::HasFileDialog()) return;
+    ImGui::Spacing();
+    ImGui::TextUnformatted(T("Escribe o pega (Ctrl+V) la ruta completa del APK:"));
+    ImGui::SetNextItemWidth(w - 260);
+    if (!std::exchange(path_focused_, true)) ImGui::SetKeyboardFocusHere();  // listo para escribir/pegar sin clic
+    const bool entered = ImGui::InputText("##apk_path", path_buf_, sizeof path_buf_, ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::SameLine();
+    const bool clicked = ImGui::Button(T("Instalar"), ImVec2(120, 0));
+    if (with_exit) {
+      ImGui::SameLine();
+      if (ImGui::Button(T("Salir"), ImVec2(120, 0))) done_ = true;
+    }
+    ImGui::TextDisabled("%s", T("Instala zenity o kdialog para tener un dialogo de archivos, o usa --install=<apk>."));
+    if (entered || clicked || std::exchange(enter_, false)) {
+      // Quitar espacios y comillas de los extremos (rutas arrastradas desde el gestor de archivos) y expandir ~.
+      std::string p = path_buf_;
+      const auto trim = [](std::string& s) {
+        const char* ws = " \t\r\n'\"";
+        const auto a = s.find_first_not_of(ws);
+        const auto b = s.find_last_not_of(ws);
+        s = a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+      };
+      trim(p);
+      if (p.rfind("file://", 0) == 0) p = p.substr(7);
+      if (!p.empty() && p[0] == '~')
+        if (const char* home = std::getenv("HOME")) p = std::string(home) + p.substr(1);
+      if (!p.empty()) StartInstall(PathFromUtf8(p, fs::current_path()), o_.obbs);
+    }
+  }
+
   void Frame(bool& ok) {
     if (state_ == State::Installing || state_ == State::Error) enter_ = false;
     ImGui_ImplOpenGL3_NewFrame();
@@ -175,67 +207,73 @@ class SetupUi {
     ImGui::Begin("##setup", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::SetCursorPos(ImVec2(40, 30));
     ImGui::BeginGroup();
-    ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.35f, 1), "ZOMBIEWOOD  -  port nativo para PC");
+    ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.35f, 1), T("ZOMBIEWOOD  -  port nativo para PC"));
     ImGui::Separator();
     ImGui::Spacing();
     const float w = std::min(vp->Size.x - 80, 900.0f);
     ImGui::PushTextWrapPos(40 + w);
     switch (state_) {
       case State::Welcome:
-        ImGui::TextUnformatted("No se encontraron los datos del juego.");
+        ImGui::TextUnformatted(T("No se encontraron los datos del juego."));
         ImGui::Spacing();
         ImGui::TextUnformatted(
-            "Este port no incluye ningun archivo de Zombiewood: necesitas tu propia copia del juego para Android "
-            "(version 1.5.3). Elige el APK:");
-        ImGui::BulletText("el APK grande (incluye assets/archiveObbCache.zip.00N con los OBB), o");
-        ImGui::BulletText("el APK original + los archivos main.1501...obb y patch.15325...obb.");
+            T("Este port no incluye ningun archivo de Zombiewood: necesitas tu propia copia del juego para Android "
+              "(version 1.5.3). Elige el APK:"));
+        ImGui::BulletText(T("el APK grande (incluye assets/archiveObbCache.zip.00N con los OBB), o"));
+        ImGui::BulletText(T("el APK original + los archivos main.1501...obb y patch.15325...obb."));
         ImGui::Spacing();
-        ImGui::TextDisabled("Se extraera en: %s", U8(paths::DefaultGameDir()).c_str());
+        ImGui::TextDisabled(T("Se extraera en: %s"), U8(paths::DefaultGameDir()).c_str());
         ImGui::Spacing();
-        if (ImGui::Button("Elegir APK... (Enter)", ImVec2(260, 0)) || std::exchange(enter_, false)) {
-          const auto apk = PickApkDialog(win_);
-          if (!apk.empty()) StartInstall(apk, o_.obbs);
+        if (platform::HasFileDialog()) {
+          if (ImGui::Button(T("Elegir APK... (Enter)"), ImVec2(260, 0)) || std::exchange(enter_, false)) {
+            const auto apk = PickApkDialog(win_);
+            if (!apk.empty()) StartInstall(apk, o_.obbs);
+          }
+          ImGui::SameLine();
+          if (ImGui::Button(T("Salir"), ImVec2(120, 0))) done_ = true;
         }
-        ImGui::SameLine();
-        if (ImGui::Button("Salir", ImVec2(120, 0))) done_ = true;
+        PathField(w, !platform::HasFileDialog());
         break;
       case State::Installing: {
         const double tot = static_cast<double>(prog_.total.load()), dn = static_cast<double>(prog_.done.load());
         const float frac = tot > 0 ? static_cast<float>(std::min(1.0, dn / tot)) : 0.0f;
-        ImGui::Text("Instalando desde %s", U8(src_.apk.filename()).c_str());
+        ImGui::Text(T("Instalando desde %s"), U8(src_.apk.filename()).c_str());
         ImGui::Spacing();
         ImGui::ProgressBar(frac, ImVec2(w, 0), std::format("{:.0f} / {:.0f} MB", dn / 1048576.0, tot / 1048576.0).c_str());
-        ImGui::TextUnformatted(prog_.Stage().c_str());
+        ImGui::TextUnformatted(TrInstaller(prog_.Stage()).c_str());
         ImGui::Spacing();
-        if (ImGui::Button("Cancelar", ImVec2(160, 0))) prog_.cancel = true;
+        if (ImGui::Button(T("Cancelar"), ImVec2(160, 0))) prog_.cancel = true;
         break;
       }
       case State::Done:
-        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1), "Instalacion completada (%zu archivos).", res_.files.size());
-        ImGui::Text("libZombieWood.so: %s", res_.version_ok ? "version 1.5.3 verificada (SHA-256)" : "VERSION NO VERIFICADA");
-        for (const auto& wmsg : res_.warnings) ImGui::TextColored(ImVec4(1, 0.75f, 0.3f, 1), "Aviso: %s", wmsg.c_str());
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1), T("Instalacion completada (%zu archivos)."), res_.files.size());
+        ImGui::Text("libZombieWood.so: %s", res_.version_ok ? T("version 1.5.3 verificada (SHA-256)") : T("VERSION NO VERIFICADA"));
+        for (const auto& wmsg : res_.warnings) ImGui::TextColored(ImVec4(1, 0.75f, 0.3f, 1), T("Aviso: %s"), TrInstaller(wmsg).c_str());
         ImGui::Spacing();
-        ImGui::TextDisabled("Pulsa F1 durante el juego para abrir el menu (graficos, audio, controles, carpetas).");
+        ImGui::TextDisabled(T("Pulsa F1 durante el juego para abrir el menu (graficos, audio, controles, carpetas)."));
         ImGui::Spacing();
-        if (ImGui::Button("Jugar (Enter)", ImVec2(180, 0)) || std::exchange(enter_, false)) {
+        if (ImGui::Button(T("Jugar (Enter)"), ImVec2(180, 0)) || std::exchange(enter_, false)) {
           ok = true;
           done_ = true;
         }
         ImGui::SameLine();
-        if (ImGui::Button("Abrir carpeta de datos", ImVec2(260, 0))) paths::OpenFolder(paths::DefaultGameDir());
+        if (ImGui::Button(T("Abrir carpeta de datos"), ImVec2(260, 0))) paths::OpenFolder(paths::DefaultGameDir());
         break;
       case State::Error:
-        ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "No se pudo instalar:");
-        ImGui::TextUnformatted(res_.error.c_str());
+        ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), T("No se pudo instalar:"));
+        ImGui::TextUnformatted(TrInstaller(res_.error).c_str());
         ImGui::Spacing();
-        if (ImGui::Button("Elegir otro APK...", ImVec2(240, 0))) {
-          const auto apk = PickApkDialog(win_);
-          if (!apk.empty()) StartInstall(apk, {});
+        if (platform::HasFileDialog()) {
+          if (ImGui::Button(T("Elegir otro APK..."), ImVec2(240, 0))) {
+            const auto apk = PickApkDialog(win_);
+            if (!apk.empty()) StartInstall(apk, {});
+          }
+          ImGui::SameLine();
         }
+        if (ImGui::Button(T("Ver logs"), ImVec2(140, 0))) paths::OpenFolder(paths::LogsDir());
         ImGui::SameLine();
-        if (ImGui::Button("Ver logs", ImVec2(140, 0))) paths::OpenFolder(paths::LogsDir());
-        ImGui::SameLine();
-        if (ImGui::Button("Salir", ImVec2(120, 0))) done_ = true;
+        if (ImGui::Button(T("Salir"), ImVec2(120, 0))) done_ = true;
+        PathField(w, false);
         break;
     }
     ImGui::PopTextWrapPos();
@@ -249,7 +287,27 @@ class SetupUi {
     glClearColor(0.06f, 0.07f, 0.06f, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    CaptureForQa(dw, dh);
     SDL_GL_SwapWindow(win_);
+  }
+
+  // QA: ZW_SETUP_SHOT=<prefijo> guarda una captura real del framebuffer del asistente (glReadPixels, antes del swap)
+  // en <prefijo>_<estado>.png, 20 frames despues de entrar en cada estado. El asistente corre antes que el juego,
+  // asi que los comandos de --script (wshot) no lo alcanzan.
+  void CaptureForQa(int dw, int dh) {
+    static const char* prefix = std::getenv("ZW_SETUP_SHOT");
+    if (!prefix || !*prefix) return;
+    if (state_ != shot_state_) {
+      shot_state_ = state_;
+      shot_frames_ = 0;
+    }
+    if (++shot_frames_ != 20) return;
+    static const char* const kNames[] = {"welcome", "installing", "done", "error"};
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(dw) * dh * 4);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, dw, dh, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    const fs::path file = PathFromUtf8(std::string(prefix) + "_" + kNames[static_cast<int>(state_)] + ".png", fs::current_path());
+    if (WritePngRgba(file, px.data(), dw, dh, true)) log::Info("setup: captura {}", U8(file));
   }
 
   SDL_Window* win_;
@@ -257,22 +315,26 @@ class SetupUi {
   const SetupOptions& o_;
   ImGuiContext* ctx_ = nullptr;
   State state_ = State::Welcome;
+  State shot_state_ = State::Error;  // != Welcome: la primera captura es la de bienvenida
+  int shot_frames_ = 0;
   installer::Progress prog_;
   installer::Source src_;
   installer::Result res_;
   std::thread worker_;
   bool done_ = false, quit_ = false, enter_ = false;
+  char path_buf_[2048] = "";
+  bool path_focused_ = false;
 };
 
 }  // namespace
 
 fs::path PickApkDialog(SDL_Window* owner) {
-  auto v = OpenDialog(owner, L"Elige el APK de Zombiewood (1.5.3)", L"APK de Android (*.apk)\0*.apk\0Todos los archivos\0*.*\0\0", false);
+  auto v = platform::OpenFileDialog(owner, T("Elige el APK de Zombiewood (1.5.3)"), T("APK de Android"), "apk", false);
   return v.empty() ? fs::path() : v.front();
 }
 
 std::vector<fs::path> PickObbDialog(SDL_Window* owner) {
-  return OpenDialog(owner, L"Elige los OBB de Zombiewood (main y patch)", L"OBB (*.obb)\0*.obb\0Todos los archivos\0*.*\0\0", true);
+  return platform::OpenFileDialog(owner, T("Elige los OBB de Zombiewood (main y patch)"), "OBB", "obb", true);
 }
 
 bool EnsureGameData(SDL_Window* win, Settings& s, const SetupOptions& o) {

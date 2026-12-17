@@ -1,12 +1,13 @@
-# Zombiewood for Windows (native port)
+# Zombiewood for Windows and Linux (native port)
 
 **English** · [Español](README.es.md)
 
-A runtime that lets you play **Zombiewood 1.5.3** (an Android game by Gameloft) natively on Windows 10/11 x64. This
-project is **only the execution environment**. It loads the game's own native library (`libZombieWood.so`, 32-bit ARM)
+A runtime that lets you play **Zombiewood 1.5.3** (an Android game by Gameloft) natively on Windows 10/11 x64 and on
+Linux x86_64. This project is **only the execution environment**. It loads the game's own native library (`libZombieWood.so`, 32-bit ARM)
 with a custom ELF loader, runs it through a JIT recompiler (dynarmic) and replaces Android with Windows: bionic
 libc/pthread, OpenGL ES 2 (ANGLE on Direct3D 11), audio (SDL2), JNI, video (Media Foundation) and input (keyboard,
-mouse, gamepad → virtual touches on the HUD).
+mouse, gamepad → virtual touches on the HUD). The Linux build is the same runtime with the system's OpenGL ES (Mesa) instead
+of ANGLE and no video playback yet; see [`docs/LINUX.md`](docs/LINUX.md).
 
 > ## ⚠️ The game is not included
 > This repository and the download package **contain no Zombiewood data at all** (no code, graphics, sound or videos).
@@ -14,13 +15,31 @@ mouse, gamepad → virtual touches on the HUD).
 > your APK. Game files (`*.apk`, `*.obb`, `*.so`, `data/`) are excluded in `.gitignore`, and the packaging script refuses
 > to build a zip that contains them.
 
-Status: playable at 60 fps (tutorial, movie menu and scene 1 "Body Count" fully completed, with saving and loading; see
+Status: playable, at 60 fps on Windows (tutorial, movie menu and scene 1 "Body Count" fully completed, with saving and loading; see
 [`docs/QA.md`](docs/QA.md) for what has and has not been tested: physical gamepads and scenes 2+ are untested).
+On Linux it has only been run under WSL2, where about 20 fps were seen on screen; a native Linux desktop is untested.
 Offline only: Gameloft's servers no longer exist, so the online store, TapJoy, etc. do not work.
 
-> The in-game port menu (F1) is currently in Spanish; menu names are given below as *Spanish (English)*.
+> Since 0.3.0 the port menu (F1) is available in **English and Spanish** and follows your system language
+> (change it in *Graphics → Menu language*). Older versions only had Spanish menus; some names below still show
+> the Spanish label in parentheses for those versions.
+
+## Downloads
+
+From the repository's **Releases** section ([latest version](https://github.com/ChrisDutary/Zombiewood/releases/latest)).
+Every file has a `.sha256` next to it.
+
+| System | File | Notes |
+|---|---|---|
+| **Windows** 10/11 x64 | `Zombiewood-Windows-x64-<version>.zip` | extract and run `zombiewood.exe`; see [Installation](#installation) |
+| **Linux** x86_64 (glibc 2.38+) | `Zombiewood-Linux-x86_64-<version>.AppImage` | one file: `chmod +x` and run; data in `~/.local/share/zombiewood`; see [Installation on Linux](#installation-on-linux) |
+| **Linux** x86_64 (glibc 2.38+) | `Zombiewood-Linux-x86_64-<version>.tar.gz` | portable folder: data next to the `zombiewood` binary |
+
+None of them contains the game: you always need your own APK.
 
 ## Requirements
+
+Windows (for Linux see [`docs/LINUX.md`](docs/LINUX.md)):
 
 - Windows 10 or 11, 64-bit.
 - A GPU with Direct3D 11 (the default backend); desktop OpenGL as an alternative.
@@ -34,12 +53,12 @@ Offline only: Gameloft's servers no longer exist, so the online store, TapJoy, e
 
 ## Installation
 
-1. Download `Zombiewood-Win64-<version>.zip` from the repository's **Releases** section
+1. Download `Zombiewood-Windows-x64-<version>.zip` from the repository's **Releases** section
    ([latest version](https://github.com/ChrisDutary/Zombiewood/releases/latest)) and extract it into a folder you can
    write to (e.g. `C:\Games\Zombiewood`; **not** `Program Files`, and not inside the zip). It contains `zombiewood.exe`,
    `SDL2.dll`, `libEGL.dll`, `libGLESv2.dll`, `z.dll`, the Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`,
    `vcruntime140_1.dll`), `gamecontrollerdb.txt`, `readme.txt`, `LICENSE.txt` and `licenses/`.
-   Optional: check the SHA-256 published next to the zip (`Get-FileHash .\Zombiewood-Win64-<version>.zip`).
+   Optional: check the SHA-256 published next to the zip (`Get-FileHash .\Zombiewood-Windows-x64-<version>.zip`).
 2. Run `zombiewood.exe`. The exe is not signed: if Windows SmartScreen shows *"Windows protected your PC"*, click
    **More info → Run anyway**. Since there is no data yet, the first-run wizard appears inside the window.
 3. **Elegir APK… / Choose APK… (Enter)** → select your APK. It is streamed into `data/` (a few seconds on an SSD), the
@@ -50,6 +69,26 @@ Everything the port generates lives next to the exe (or in `ZOMBIEWOOD_HOME` if 
 `data/`, `saves/`, `saves_backup/`, `logs/`, `screens/`, `zombiewood.json`. To uninstall, delete the folder.
 
 Headless: `zombiewood --install=<apk> [--obb=<main.obb> --obb=<patch.obb>] [--install-only]`; `--reinstall` reopens the wizard.
+
+### Installation on Linux
+
+```sh
+chmod +x Zombiewood-Linux-x86_64-<version>.AppImage
+./Zombiewood-Linux-x86_64-<version>.AppImage
+```
+
+or, for the portable folder, `tar xzf Zombiewood-Linux-x86_64-<version>.tar.gz && ./Zombiewood-Linux-x86_64/zombiewood`.
+The same wizard appears: **Elegir APK… / Choose APK… (Enter)** opens a `zenity`/`kdialog` file dialog (without them, type
+or paste the APK path into the text field), then **Jugar / Play (Enter)**. `--install=<apk> --install-only` works too.
+
+- **Data folder:** the AppImage keeps `data/`, `saves/`, `logs/`, `zombiewood.json`… in `~/.local/share/zombiewood`
+  (`$XDG_DATA_HOME/zombiewood`); the tar.gz keeps them next to the binary. `ZOMBIEWOOD_HOME` overrides both.
+- **Requirements:** glibc 2.38+ (Ubuntu 24.04, Fedora 39, Debian 13…), X11 or Wayland, OpenGL ES 3.0 (Mesa or the vendor
+  driver). SDL2 is bundled; the OpenGL ES/EGL libraries are the system's.
+- **Known limits:** videos (logo, intro, "movie complete") are skipped for now; there is no *Backend* option (it is
+  Windows-only); tested only under WSL2 (about 20 fps on screen there); Steam Deck is untested. Saves are compatible with the Windows version (copy `saves/`).
+
+Full guide, troubleshooting (FUSE, software rendering, WSL2) and details: [`docs/LINUX.md`](docs/LINUX.md).
 
 ### Updating without losing your progress
 
@@ -87,11 +126,12 @@ listed but nothing reacts, close Steam/DS4Windows (they can take exclusive contr
 ## Configuration
 
 The **F1** menu (Zombiewood · Gráficos/Graphics · Audio · Controles/Controls · Carpetas/Folders · Ayuda/Help) saves
-instantly to `zombiewood.json`: graphics backend (D3D11 / OpenGL; requires a restart), internal resolution, filtering,
+instantly to `zombiewood.json`: graphics backend (Windows only: D3D11 / OpenGL; requires a restart), internal resolution, filtering,
 VSync, FPS limit, fullscreen, volumes, skip videos, language (en, fr, de, es, it, pt, ja, ko, zh, ru; on restart),
 gamepad dead zone, backups, and the **zombie cursor** (on/off and size 32/48/64/96 px; keys `cursor` and
-`cursor_size`). The full reference of keys, environment variables and command-line options is in
-[`docs/BUILD.md`](docs/BUILD.md).
+`cursor_size`). Since 0.3.0 also: **menu language**, **on-screen touch sticks** (automatic / always show / always
+hide), **button hints** next to the HUD and the **new version notice** (*Help → About*; on Linux it needs `curl` or
+`wget`). The full reference of keys, environment variables and command-line options is in [`docs/BUILD.md`](docs/BUILD.md).
 
 Saves are stored in `saves/`, and the port makes automatic copies in `saves_backup/` (at startup and every time the game
 overwrites a save).
@@ -100,7 +140,7 @@ overwrites a save).
 
 | Symptom | What to do |
 |---|---|
-| Black window / graphics glitch | F1 → Gráficos (Graphics) → Backend = `gl` and restart (or `"backend": "gl"` in `zombiewood.json`). |
+| Black window / graphics glitch | Windows: F1 → Gráficos (Graphics) → Backend = `gl` and restart (or `"backend": "gl"` in `zombiewood.json`). Linux: see [`docs/LINUX.md`](docs/LINUX.md#troubleshooting). |
 | Missing DLLs (`VCRUNTIME`, `MSVCP140`) | They ship in the zip; make sure you extracted every file. Otherwise install the *Microsoft Visual C++ Redistributable 2015-2022 x64*. |
 | No videos / logo | Windows N: install the *Media Feature Pack*; or set `"skip_videos": true`. |
 | The installer warns about a different SHA-256 | Your APK/OBB is not the original 1.5.3; it may misbehave. |
@@ -109,15 +149,15 @@ overwrites a save).
 | The gamepad does not respond | Open F1 → Controles → *Mando*: if the tester does not react, close Steam/DS4Windows or set the driver to *Compatibilidad* and restart; then use the mapping wizard. |
 | "Sending TapJoy request… / Response not valid" messages in the log | Normal without a network; they are summarized automatically. |
 
-If something fails, attach `logs/zombiewood.log` (and any `logs/crash-*.dmp` file: since 0.2.2 the port writes one
-when it closes unexpectedly). `ZW_TRACE_INPUT=1` traces input.
+If something fails, attach `logs/zombiewood.log` (and any `logs/crash-*.dmp` file, `crash-*.txt` on Linux: since 0.2.2 the
+port writes one when it closes unexpectedly). `ZW_TRACE_INPUT=1` traces input.
 
 ### My antivirus deletes or blocks `zombiewood.exe`
 
 The exe is not digitally signed and, to run the game's ARM code, it generates machine code at runtime (a JIT). Some
 antivirus heuristics (Panda, Microsoft Defender, …) flag that pattern and quarantine the file: a **false positive**.
 
-1. Verify the download: `Get-FileHash .\Zombiewood-Win64-<version>.zip` must match the SHA-256 published with the release.
+1. Verify the download: `Get-FileHash .\Zombiewood-Windows-x64-<version>.zip` must match the SHA-256 published with the release.
 2. Restore the file from the antivirus' **quarantine** (Panda: *Antivirus → Quarantine*; Defender: *Windows Security →
    Virus & threat protection → Protection history*).
 3. Add **your game folder** to the antivirus **exclusions**, so future updates are not removed either.
@@ -127,22 +167,28 @@ On school/work computers, do not bypass the administrator's policies; use your o
 
 ## Testing it on your PC and reporting results
 
-So far it has only been tested on one PC (Windows 11, NVIDIA RTX 3060). If you try it on another one, open an *issue*
+So far it has only been tested on one PC (Windows 11, NVIDIA RTX 3060; the Linux build on the same PC, under WSL2). If you try it on another one, open an *issue*
 in the repository with:
 
-1. Windows (version/edition), CPU and GPU (`dxdiag` → Display tab).
+1. System (Windows version/edition or Linux distribution and desktop), CPU and GPU (Windows: `dxdiag` → Display tab;
+   Linux: the `GL_RENDERER` line of the log).
 2. How far you got: wizard / APK installation / logo / intro / menu / gameplay, and the FPS (F1 → top bar).
 3. Can you hear the audio? Do the videos play? Did you try a gamepad (which one)?
 4. If it fails or closes: attach `logs\zombiewood.log` (next to the exe) and, if possible, a screenshot (F12 → `screens\` folder).
 
-Quick fix if it does not start: in `zombiewood.json` change `"backend": "d3d11"` to `"gl"` and open it again.
+Quick fix if it does not start on Windows: in `zombiewood.json` change `"backend": "d3d11"` to `"gl"` and open it again.
 
 ## Building from source
 
-See [`docs/BUILD.md`](docs/BUILD.md) (VS 2022 Build Tools + vcpkg + `win-release` preset). To build the package:
+See [`docs/BUILD.md`](docs/BUILD.md) (Windows: VS 2022 Build Tools + vcpkg + `win-release` preset; Linux: GCC 13+ and
+distro packages + `linux-release` preset). To build the packages:
 
 ```powershell
-pwsh tools\package.ps1 -Clean      # configures, builds, tests and creates dist\Zombiewood-Win64-<version>.zip
+pwsh tools\package.ps1 -Clean      # configures, builds, tests and creates dist\Zombiewood-Windows-x64-<version>.zip
+```
+
+```sh
+tools/package-linux.sh --clean     # same on Linux: Zombiewood-Linux-x86_64-<version>.AppImage and .tar.gz (+ .sha256)
 ```
 
 Technical documentation: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ANALYSIS.md`](docs/ANALYSIS.md) (APK analysis),
@@ -156,7 +202,8 @@ The icon is not versioned (it is game art). To embed it in `zombiewood.exe`, gen
 pwsh tools/make_icon.ps1 -Source C:\path\to\your\icon.jpg   # writes resources/zombiewood.ico
 ```
 
-CMake detects it and uses it as the exe icon (desktop, Explorer, taskbar and window).
+CMake detects it and uses it as the exe icon (desktop, Explorer, taskbar and window). The Linux build embeds the same
+file (window icon, AppImage icon); the scripts that generate it are PowerShell, so create it on Windows or with `pwsh`.
 
 ### Game cursor (optional)
 
@@ -167,7 +214,7 @@ figure in the left half of the image; `-Whole` uses the whole image):
 pwsh tools/make_cursor.ps1 -Source C:\path\to\cursor.png   # writes resources/zombiewood_cursor.bin
 ```
 
-Without it, the game uses the normal Windows cursor.
+Without it, the game uses the normal system cursor (Windows and Linux alike).
 
 ## Changelog
 
@@ -180,16 +227,18 @@ This repository's own code is the runtime (loader, HLE, frontend). It uses, unmo
 | Component | Used for | License |
 |---|---|---|
 | [SDL2](https://libsdl.org) | window, input, gamepads, audio | zlib |
-| [ANGLE](https://chromium.googlesource.com/angle/angle) (vcpkg) | OpenGL ES 2/3 on Direct3D 11 / OpenGL | 3-clause BSD |
-| [dynarmic](https://github.com/azahar-emu/dynarmic) (Azahar fork, commit `a466015`; local *shadow space* patch in the exception handler) and its externals (mcl, xbyak, Zydis/Zycore, fmt, robin-map, biscuit, oaknut) | ARM32 → x64 JIT recompiler | 0BSD (dynarmic); MIT/BSD for the externals |
+| [ANGLE](https://chromium.googlesource.com/angle/angle) (vcpkg; Windows only) | OpenGL ES 2/3 on Direct3D 11 / OpenGL | 3-clause BSD |
+| [dynarmic](https://github.com/azahar-emu/dynarmic) (Azahar fork, commit `a466015`; local *shadow space* patch in the Windows exception handler) and its externals (mcl, xbyak, Zydis/Zycore, fmt, robin-map, biscuit, oaknut) | ARM32 → x64 JIT recompiler | 0BSD (dynarmic); MIT/BSD for the externals |
 | [Dear ImGui](https://github.com/ocornut/imgui) v1.91.9 | F1 menu and wizard | MIT |
 | [zlib](https://zlib.net) | APK decompression | zlib |
 | [nlohmann/json](https://github.com/nlohmann/json) | configuration | MIT |
 | [Boost](https://www.boost.org) (ICL, Variant; headers) | dynarmic dependency | Boost Software License |
 | [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) | gamepad mappings (`gamecontrollerdb.txt`) | zlib |
-| Windows Media Foundation | H.264/AAC videos | system component |
+| Windows Media Foundation | H.264/AAC videos (Windows) | system component |
+| [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) | builds the AppImage (packaging tool, not shipped code) | MIT |
 
-The full license texts ship in `licenses/` inside the zip. *Zombiewood* is the property of its respective owners
+The full license texts ship in `licenses/` inside each package (the Linux ones also carry the licenses of the bundled
+SDL2 dependencies). *Zombiewood* is the property of its respective owners
 (Gameloft / TechJ5 Games); this project is not affiliated with them, does not redistribute their content and requires a
 legitimate copy.
 

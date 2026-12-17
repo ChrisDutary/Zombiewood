@@ -15,8 +15,8 @@ INSTALLATION
 1. Extract this folder anywhere you can write to (do not use
    "Program Files").
 2. Run zombiewood.exe. Since there is no data yet, a wizard appears:
-   "Elegir APK... (Enter)" (Choose APK) -> select your APK. It takes a few seconds.
-3. "Jugar (Enter)" (Play).
+   "Choose APK... (Enter)" ("Elegir APK" in Spanish) -> select your APK. It takes a few seconds.
+3. "Play (Enter)" ("Jugar").
 Everything that gets created (data/, saves/, saves_backup/, logs/, zombiewood.json)
 stays next to the exe. To remove the game, delete the folder.
 
@@ -29,12 +29,12 @@ DEFAULT CONTROLS
   Medkit: E   Weapon: Q   Pause: P   Accept (>>): Space
   Back: Esc   Game menu: Tab   Port menu: F1
   Screenshot: F12   Fullscreen: F11 or Alt+Enter
-  Gamepad: sticks, A/B/X/Y, RB, Start, Back (remappable in F1 > Controles)
+  Gamepad: sticks, A/B/X/Y, RB, Start, Back (remappable in F1 > Controls)
 
 TROUBLESHOOTING
-- Graphics problems: F1 > Graficos > Backend = "gl" (OpenGL), then restart.
+- Graphics problems: F1 > Graphics > Backend = "gl" (OpenGL), then restart.
 - If something fails, check the logs folder (zombiewood.log).
 - Your saves are in saves\; automatic copies are kept in saves_backup\.
 
 Full documentation, configuration and licenses: README.md, LICENSE.txt and licenses\.
-(The port menu is currently in Spanish.)
+The port menu is in English and Spanish: F1 > Graphics > Menu language.

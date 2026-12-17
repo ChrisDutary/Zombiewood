@@ -1,4 +1,9 @@
-# Building Zombiewood from scratch (Windows x64)
+# Building Zombiewood from scratch
+
+Windows x64 is described first; the Linux x86_64 build has [its own section](#linux-x86_64) below. The game data,
+`<home>` layout, `zombiewood.json`, menu, controls and command line are the same on both systems.
+
+# Windows x64
 
 ## Requirements
 
@@ -86,7 +91,7 @@ All keys are optional (the comments exist only on this page):
   "game_dir": "data",                     // lib/, obb/, res/raw/, assets/ (relative to <home> or absolute)
   "lib": "...", "assets_dir": "...", "videos_dir": "...", "screens_dir": "...",  // override the derived paths
   "vfs": { "data_dir": "data", "saves_dir": "saves", "obb_dir": "..." },
-  "backend": "d3d11",                     // ANGLE: "d3d11" | "gl" (desktop OpenGL) | "vulkan" | "d3d9"; on restart
+  "backend": "d3d11",                     // ANGLE: "d3d11" | "gl" (desktop OpenGL) | "vulkan" | "d3d9"; on restart (Windows only)
   "width": 1280, "height": 720, "fullscreen": false,
   "internal_width": 1280, "internal_height": 720,   // resolution the game renders at (scaled with letterbox)
   "internal_follows_window": false,                 // true: internal resolution = window (GL2JNILib.resize on change)
@@ -97,6 +102,10 @@ All keys are optional (the comments exist only on this page):
   "volume": 1.0, "video_volume": 1.0, "mute": false,
   "audio_latency": "normal",                        // (0.2.2) "low" 80 ms | "normal" 150 ms | "safe" 250 ms; on restart
   "pad_driver": "auto",                             // (0.2.2) "auto" (SDL HIDAPI) | "compat" (no HIDAPI); on restart
+  "ui_language": "auto",                            // (0.3.0) menu/wizard language: "auto" (system) | "es" | "en"
+  "hud_sticks": "auto",                             // (0.3.0) touch sticks: "auto" (hide with keyboard/gamepad) | "show" | "hide"
+  "button_hints": true,                             // (0.3.0) key/button badges next to the HUD buttons
+  "update_check": true,                             // (0.3.0) check GitHub releases once a day (cache: update_check.json)
   "skip_videos": false, "play_logo": true,          // res/raw videos (logo at startup, intro, moviecomplete)
   "language": 0,                                    // 0 en,1 fr,2 de,3 es,4 it,5 pt,6 ja,7 ko,8 zh,9 ru (on restart)
   "backups_keep": 20,                               // number of save backup sets
@@ -106,12 +115,12 @@ All keys are optional (the comments exist only on this page):
 
 ### Menu (F1)
 
-Top bar in the style of Ship of Harkinian (labels currently in Spanish): **Zombiewood** (pause/resume, screenshot,
-quit), **Gráficos / Graphics** (backend, internal resolution, filtering, VSync, FPS limit, fullscreen, show FPS, skip
-videos, language, cursor), **Audio** (game and video volume, mute), **Controles / Controls** (remapping: "Cambiar" /
+Top bar in the style of Ship of Harkinian, in English or Spanish (`ui_language`; it follows the system by default): **Zombiewood** (pause/resume, screenshot,
+quit), **Gráficos / Graphics** (backend on Windows, internal resolution, filtering, VSync, FPS limit, fullscreen, show FPS, skip
+videos, game language, menu language, cursor, touch sticks, button hints), **Audio** (game and video volume, mute), **Controles / Controls** (remapping: "Cambiar" /
 Change, then press a key or gamepad button; "+" adds, "x" deletes; dead zone, mouse), **Carpetas / Folders** (open
-saves, backups, logs, screenshots, data; back up now) and **Ayuda / Help**. Changes are saved instantly to
-`zombiewood.json`; backend and language require a restart. While the menu owns the mouse or keyboard, those events do
+saves, backups, logs, screenshots, data; back up now) and **Ayuda / Help** (about, new version check). Changes are saved instantly to
+`zombiewood.json`; backend and game language require a restart. While the menu owns the mouse or keyboard, those events do
 not reach the game.
 
 ### Videos
@@ -157,10 +166,94 @@ The `"input"` object (merged over the defaults; `x`,`y` normalized 0–1, `radiu
 `remap <target> [add]` + `ui key <key>` / `ui pad <button>` (a real SDL event sent to the menu); with `--control` the
 lines appended to the file are executed as they arrive), `--load-only <so>` (load diagnostics with the real HLE) and
 `--smoke-test[=N]` (T2's window + ImGui test, no game). Environment: `ZW_TRACE_INPUT=1`, `ZW_AUDIO_DUMP=<pcm>`,
+`ZW_SETUP_SHOT=<prefix>` (saves `<prefix>_{welcome,installing,done,error}.png` from the first-run wizard),
 `ZW_LOG_NODEDUP=1`, `ANGLE_DEFAULT_PLATFORM` (overrides `backend`) and those in CONTRACTS §8.
 
 - The post-build step copies `libEGL.dll`, `libGLESv2.dll` (ANGLE) and `z.dll` next to the exe. The context is
   requested as ES 3.0 (the game uses ES 2.0; the frontend needs `glBlitFramebuffer` to scale the internal framebuffer).
+
+## Linux x86_64
+
+End-user documentation (requirements, AppImage, data folder, known limits) is in [`LINUX.md`](LINUX.md). This section
+is about building.
+
+### Requirements
+
+- A recent x86_64 distribution with **GCC 13+** (or Clang 17+ with a libstdc++/libc++ that has `<format>`), **CMake
+  3.25+**, **Ninja** and **git**. Developed and tested on Ubuntu 24.04 (also inside WSL2).
+- Dependencies come from **distribution packages** (no vcpkg on Linux): SDL2, zlib, nlohmann-json, Boost headers and
+  the OpenGL ES / EGL development files. Dear ImGui and dynarmic are fetched by CMake exactly as on Windows (same pinned
+  tag/commit); the Windows-only *shadow space* patch to dynarmic is not applied. **There is no ANGLE on Linux**: the
+  context is created by SDL on the system's EGL/GLES (`SDL_GL_CONTEXT_PROFILE_ES`, ES 3.0 with a 2.0 fallback).
+
+```sh
+# Debian / Ubuntu
+sudo apt install build-essential cmake ninja-build pkg-config git \
+     libsdl2-dev zlib1g-dev nlohmann-json3-dev libboost-dev libgles-dev libegl-dev
+# optional at run time: zenity (file dialog), curl or wget (new version notice); for packaging: curl file
+```
+
+Other distributions: the equivalents of those packages (Fedora: `gcc-c++ cmake ninja-build SDL2-devel zlib-devel
+json-devel boost-devel mesa-libGLES-devel mesa-libEGL-devel`; Arch: `base-devel cmake ninja sdl2 zlib nlohmann-json
+boost mesa`). These two lists have not been tested.
+
+### Building
+
+```sh
+cmake --preset linux-release      # or linux-debug
+cmake --build --preset linux-release
+ctest --preset linux-release      # the same 8 tests as on Windows
+```
+
+The build directory is `$HOME/zw/build/<preset>` (outside the repository; under WSL keep it on the Linux file system,
+not under `/mnt/c`). All 8 tests run on Linux: `loader`, `cpu` (fastmem through dynarmic's `SIGSEGV` handler),
+`hle_libc` (includes the case-insensitive VFS checks), `hle_gles` (needs a working EGL: a pbuffer context on the default
+display; Mesa's llvmpipe is enough), `hle_audio`, `jni`, `installer`, `core_and_cpu_deps`.
+
+Run it from the build tree with `$HOME/zw/build/linux-release/src/frontend/zombiewood`. A build tree is writable, so
+`<home>` is the folder of the binary (portable mode); set `ZOMBIEWOOD_HOME` to keep your data elsewhere. See
+[`LINUX.md`](LINUX.md#where-the-data-lives-home) for how `<home>` is chosen (AppImage → `~/.local/share/zombiewood`).
+
+Under **WSL2** the default renderer is llvmpipe (software, ~12 fps). Use the GPU with
+`GALLIUM_DRIVER=d3d12 ./zombiewood`. If the window is black, add `SDL_VIDEODRIVER=wayland` (~20 fps on screen; see
+[`LINUX.md`](LINUX.md#troubleshooting)). With the black X11 window the FPS counter still says 60: that is the game loop,
+not what is presented.
+
+### Optional icon and cursor
+
+The same optional, unversioned files as on Windows: `resources/zombiewood.ico` and `resources/zombiewood_cursor.bin`.
+If they exist at configure time, the build tool `tools/embed/zw_embed.cpp` turns them into data compiled into the
+binary (window icon on X11, zombie cursor) and writes `src/frontend/zombiewood.png` in the build tree, which the
+packaging script uses as the AppImage icon. Without them: system cursor, no window icon and a generic package icon.
+
+### Packaging
+
+```sh
+tools/package-linux.sh --clean        # configure + build + ctest + AppImage + tar.gz
+tools/package-linux.sh --skip-build   # only repackage what is already in the build directory
+```
+
+Output (by default in `$HOME/zw/dist/`): `Zombiewood-Linux-x86_64-<version>.AppImage` and
+`Zombiewood-Linux-x86_64-<version>.tar.gz`, each with a `.sha256`, plus the staging folders `AppDir/` and
+`Zombiewood-Linux-x86_64/`. Options: `--dist-dir`, `--build-dir`, `--clean`, `--skip-build`, `--skip-tests`.
+
+- The AppImage is built with [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) (downloaded once into
+  `<dist>/tools/`). It bundles SDL2 and its dependencies (PulseAudio client, libdecor, xkbcommon, X11 extension
+  libraries…) and **excludes** `libGLESv2`/`libEGL`/`libGLdispatch`, glibc and the base X11/Wayland libraries, which must
+  be the host's. The script fails if a GL/EGL or libc library ends up in the bundle.
+- Release binaries link libstdc++/libgcc statically (`-DZW_STATIC_CXX_RUNTIME=ON`), so they only need glibc
+  (2.38 or newer when built on Ubuntu 24.04).
+- Same rules as `package.ps1`: the script fails if a package contains `*.apk/.obb/.mp4/.bar/.dex`, the game's `.so`
+  files or any `.so` outside the bundled `lib/` folder, and it refuses to wipe a staging folder that contains `data/`,
+  `saves/` or `zombiewood.json`. Both packages include `readme.txt` (`tools/package/readme-linux.txt`), `README.md`,
+  `LINUX.md`, `LICENSE.txt`, `licenses/` and `gamecontrollerdb.txt` (Linux entries, `tools/package/gamecontrollerdb-linux.txt`).
+
+### Platform differences in the code
+
+See the table at the end of [`LINUX.md`](LINUX.md#how-the-linux-port-differs-internally). In short: platform code lives
+in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux}.cpp`, `src/frontend/video_linux.cpp`
+and a few `#ifdef _WIN32` blocks (`cpu/guest_memory.cpp`, `cpu/cpu.cpp`, `hle/libc/vfs.cpp`, `hle/libc/zip.cpp`). CMake
+exposes GLES as the `zw_gles`/`zw_egl` targets (ANGLE on Windows, system libraries on Linux).
 
 ## Packaging the release (T10)
 
@@ -172,7 +265,7 @@ pwsh tools\package.ps1 -SkipBuild    # only repackages what is already in the bu
 Output (by default in `C:\Users\chdut\ZombiewoodDev\dist\`): a `Zombiewood-Win64\` folder with `zombiewood.exe`,
 `SDL2.dll`, `libEGL.dll`, `libGLESv2.dll`, `z.dll`, the Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`,
 `vcruntime140_1.dll`), `gamecontrollerdb.txt` (Windows entries only, `tools/package/`), `readme.txt`
-(`tools/package/readme.txt`), `README.md`, `LICENSE.txt` and `licenses/`; plus `Zombiewood-Win64-<version>.zip`
+(`tools/package/readme.txt`), `README.md`, `LICENSE.txt` and `licenses/`; plus `Zombiewood-Windows-x64-<version>.zip`
 (+ `.sha256`). The script fails if the package contains `*.apk/.obb/.so/.mp4/.bar/.dex`, and it refuses to wipe the
 staging folder if it contains `data/`, `saves/` or `zombiewood.json`. Parameters: `-DistDir`, `-BuildDir`, `-Clean`,
 `-SkipBuild`, `-SkipTests`. `-Clean` does a true from-scratch build (vcpkg + FetchContent clones: ~15-20 min, needs a
@@ -183,7 +276,7 @@ When opened with a double click, the exe detaches its console (no black window);
 
 ## Target layout
 
-`zw_core` (log/config/paths), `zw_installer` (T9: APK → data, zlib + BCrypt), `zw_loader`, `zw_cpu` (+ `zw_cpu_deps` =
+`zw_core` (log/config/paths/platform), `zw_installer` (T9: APK → data, zlib + a built-in SHA-256), `zw_loader`, `zw_cpu` (+ `zw_cpu_deps` =
 dynarmic), `zw_hle_libc`, `zw_hle_gles`, `zw_hle_audio`, `zw_jni`, `zw_frontend` (SDL2 window + GLES context, startup,
 GL thread, input; T9: wizard, ImGui menu, Media Foundation videos, save backups; 0.2.0: cursor) and the `zombiewood`
 executable. `ctest`: 8 tests, including `installer` (synthetic APKs, does not need the game data). zlib comes from

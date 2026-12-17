@@ -1,16 +1,61 @@
-# Changelog — Zombiewood for Windows
+# Changelog — Zombiewood for Windows and Linux
 
 Every improvement and change to the port is documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 Each version is published as a release on [GitHub](https://github.com/ChrisDutary/Zombiewood/releases) with the tag
-`vX.Y.Z` and its zip `Zombiewood-Win64-X.Y.Z.zip`.
+`vX.Y.Z` and its packages: `Zombiewood-Windows-x64-X.Y.Z.zip` (`Zombiewood-Win64-X.Y.Z.zip` up to 0.2.2) and, from the
+first Linux release, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`.
 
 **Updating without losing your progress:** close the game and copy the contents of the new zip over your folder
 (replace files). The zip only contains the program; `saves/`, `data/` and `zombiewood.json` are never touched.
 
 ## [Unreleased]
 
-Nothing yet.
+Planned as **0.3.0**: the usability improvements (Windows and Linux) and the first Linux version.
+
+### Added
+- **Menu in English and Spanish**: the F1 menu and the first-run wizard follow the system language by default;
+  *Graphics → Menu language* switches it instantly (`"ui_language": "auto" | "es" | "en"`). The game's own language
+  setting is now labeled *Game language*.
+- **Optional on-screen touch sticks** (*Graphics → On-screen touch sticks*, `"hud_sticks"`): *Automatic* hides them
+  while you play with keyboard or gamepad and shows them when you use the mouse as touch; or *Always show* / *Always
+  hide*. It uses the game's own HUD switch (originally for the Xperia Play); controls keep working with the sticks
+  hidden (verified with keyboard and touch input).
+- **Button hints**: small badges next to the HUD buttons (medkit, weapon, pause) showing the key or gamepad button to
+  press — keycaps for keyboard, PlayStation shapes (✕ ○ □ △) or Xbox letters for gamepads, following the last device
+  used. Only shown inside scenes and hidden while paused (`"button_hints"`).
+- **New version notice**: at startup the port checks GitHub's public releases (at most once a day, nothing about you
+  is sent) and shows a *Download* banner/menu item when a newer version exists (`"update_check"`, toggle in *Help →
+  About*). Test builds are ignored. On Linux the request is made with the system's `curl` or `wget`; if neither is
+  installed there is simply no notice.
+- *About* window shows the port version.
+- **Linux x86_64 build (AppImage + tar.gz)**: the same runtime (ELF loader + dynarmic JIT + Android HLE) built natively
+  for Linux. Published as `Zombiewood-Linux-x86_64-<version>.AppImage` (data in `~/.local/share/zombiewood`) and
+  `Zombiewood-Linux-x86_64-<version>.tar.gz` (portable folder), each with a `.sha256`. It uses the system's OpenGL ES /
+  EGL (Mesa or the vendor driver) instead of ANGLE and bundles SDL2. Needs glibc 2.38+. See
+  [`docs/LINUX.md`](docs/LINUX.md).
+- Linux: first-run wizard with a `zenity`/`kdialog` file dialog, or a text field to type/paste the APK path when
+  neither is installed; `--install=<apk>` works as on Windows.
+- Linux: case-insensitive lookup of the game's files (the game mixes `android/Android` etc.), crash report
+  `logs/crash-<date>.txt` with a backtrace, window icon and zombie cursor embedded from the same optional art files.
+- `linux-release` / `linux-debug` CMake presets (GCC/Clang + Ninja, distribution packages) and
+  `tools/package-linux.sh`.
+
+### Changed
+- **The Windows download is now named `Zombiewood-Windows-x64-<version>.zip`** (it was `Zombiewood-Win64-<version>.zip`), to
+  sit next to the Linux packages. The folder inside the zip is still `Zombiewood-Win64`, so updating works as before.
+- The game state (in a scene / paused) is read from the game's memory without modifying it, to drive the sticks and
+  hints (`src/frontend/hud.cpp`).
+- The installer verifies SHA-256 with a built-in implementation instead of Windows BCrypt (same results).
+- Platform-specific code was isolated (`src/core/platform.*`, `src/frontend/platform_win.cpp` /
+  `platform_linux.cpp`); the Windows behavior is unchanged. The *Backend* option of the F1 menu is only shown on Windows.
+- Test harness: `sdlkey <key>` (press without `up`) works again; `ZW_SETUP_SHOT` captures the first-run wizard.
+
+### Known limits (Linux)
+- Videos (logo, intro, "movie complete") are not played yet: they are skipped.
+- Under WSL2 the window can be black with the default X11 backend (WSLg + Mesa): use `SDL_VIDEODRIVER=wayland`, which
+  shows about 20 fps. Higher frame rates on screen have not been verified on Linux.
+- Tested only under WSL2 (Ubuntu 24.04); Steam Deck, native Mesa/NVIDIA drivers and physical gamepads are untested.
 
 ## [0.2.2] — 2026-11-15
 

@@ -6,6 +6,7 @@
 #include "core/config.h"
 #include "core/log.h"
 #include "core/paths.h"
+#include "core/platform.h"
 #include "frontend/game.h"
 
 namespace zw {
@@ -50,6 +51,12 @@ Settings Settings::Load(const GameOptions* opt) {
   s.volume = std::clamp(ConfigGet(cfg, "volume", 1.0f), 0.0f, 1.0f);
   s.video_volume = std::clamp(ConfigGet(cfg, "video_volume", 1.0f), 0.0f, 1.0f);
   s.mute = ConfigGet(cfg, "mute", false);
+  s.ui_language = ConfigGet<std::string>(cfg, "ui_language", "auto");
+  if (s.ui_language != "auto" && s.ui_language != "es" && s.ui_language != "en") s.ui_language = "auto";
+  s.hud_sticks = ConfigGet<std::string>(cfg, "hud_sticks", "auto");
+  if (s.hud_sticks != "auto" && s.hud_sticks != "show" && s.hud_sticks != "hide") s.hud_sticks = "auto";
+  s.button_hints = ConfigGet(cfg, "button_hints", true);
+  s.update_check = ConfigGet(cfg, "update_check", true);
   s.pad_driver = ConfigGet<std::string>(cfg, "pad_driver", "auto");
   if (s.pad_driver != "auto" && s.pad_driver != "compat") s.pad_driver = "auto";
   s.audio_latency = ConfigGet<std::string>(cfg, "audio_latency", "normal");
@@ -101,6 +108,10 @@ void Settings::MergeInto(nlohmann::json& cfg) const {
   cfg["mute"] = mute;
   cfg["audio_latency"] = audio_latency;
   cfg["pad_driver"] = pad_driver;
+  cfg["ui_language"] = ui_language;
+  cfg["hud_sticks"] = hud_sticks;
+  cfg["button_hints"] = button_hints;
+  cfg["update_check"] = update_check;
   cfg["skip_videos"] = skip_videos;
   cfg["play_logo"] = play_logo;
   cfg["language"] = language;
@@ -115,6 +126,11 @@ bool Settings::Save() const {
 }
 
 void Settings::ApplyBackendEnv() const {
+#ifndef _WIN32
+  // Linux: no hay ANGLE; SDL usa el EGL/GLES del sistema (Mesa o el driver propietario) y "backend" se ignora.
+  log::Info("backend: EGL/GLES del sistema (la opcion \"backend\" solo aplica en Windows)");
+  return;
+#endif
   // ANGLE lee ANGLE_DEFAULT_PLATFORM al crear el EGLDisplay por defecto (Display.cpp): d3d11, d3d9, gl, vulkan...
   // No sobreescribir si el usuario ya la puso en el entorno.
   if (const char* v = std::getenv("ANGLE_DEFAULT_PLATFORM"); v && *v) {
@@ -122,7 +138,7 @@ void Settings::ApplyBackendEnv() const {
     return;
   }
   const std::string b = backend.empty() ? "d3d11" : backend;
-  _putenv_s("ANGLE_DEFAULT_PLATFORM", b.c_str());
+  plat::SetEnv("ANGLE_DEFAULT_PLATFORM", b.c_str());
   log::Info("backend: ANGLE {}", b);
 }
 

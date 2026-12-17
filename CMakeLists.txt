@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(zombiewood VERSION 0.2.2 LANGUAGES C CXX)
+project(zombiewood VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,6 +14,9 @@ include(ZwDependencies)
 if(MSVC)
   add_compile_options(/W3 /utf-8 /permissive- /Zc:__cplusplus)
   add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+else()
+  # Linux (GCC/Clang): el frame pointer se conserva para que el informe de cierre (backtrace) sea util.
+  add_compile_options(-Wall -Wno-unused-function -Wno-unused-variable -Wno-sign-compare -fno-omit-frame-pointer)
 endif()
 
 add_subdirectory(src)

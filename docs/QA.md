@@ -72,6 +72,43 @@ B1 fix.
 - Contents: `zombiewood.exe` (6.3 MiB), `SDL2.dll`, `libEGL.dll`, `libGLESv2.dll`, `z.dll`, `gamecontrollerdb.txt`,
   `readme.txt`, `README.md`, `licenses/` (7 files). No game data.
 
+## Linux x86_64 (feature/linux branch, 2026-11-15)
+
+Machine: the same PC under **WSL2** (Ubuntu 24.04.4, WSLg), Mesa 25.2.8, GCC 13. Two renderers were exercised: Mesa's
+**D3D12** driver on the NVIDIA RTX 3060 Laptop (`GALLIUM_DRIVER=d3d12`) and **llvmpipe** (software; WSLg's default).
+Game data: the owner's full 1.5.3 APK (306 MB). Screenshots and the run log were copied to `ZombiewoodDev\qa-linux\`.
+Everything below was run for real; what was not exercised is marked **NOT TESTED**.
+
+| # | Test | Result | Evidence / notes |
+|---|---|---|---|
+| L1 | Configure + build, `linux-release` preset (distro packages, no ANGLE) | ✅ OK | 0 errors; dynarmic at the pinned commit, shadow-space patch skipped (`dynarmic: sin parche de shadow space (solo Windows)`) |
+| L2 | `ctest` on Linux (`linux-release`, and `linux-debug`) | ✅ 8/8 | `loader`, `cpu` (fastmem via SIGSEGV), `hle_libc` (164 checks, incl. the new case-insensitive VFS ones), `hle_gles` (EGL pbuffer), `hle_audio`, `jni`, `installer`, `core_and_cpu_deps`. `linux-release` repeated on 2026-12-17 with the wizard changes: 8/8 |
+| L3 | Windows still builds and passes `ctest` after the port | ✅ 8/8 | separate build dir `win-release-linuxcheck` (deleted afterwards). Repeated on 2026-12-17 from scratch with the wizard changes: 8/8 (`ZW_SETUP_SHOT` itself was only compiled on Windows, not run) |
+| L4 | Installer from the APK: `--install=<apk> --install-only` | ✅ OK | 13 files in **3.5–4.3 s**; SHA-256 of `libZombieWood.so` = `2855ed9f…fa967c` (1.5.3) and both OBBs verified with the portable SHA-256, 0 warnings; `data/` = 311 MB |
+| L5 | First run without a save, `--frames=1800 --shot-every=300` | ✅ OK | reaches the tutorial ("SHOOT THOSE PROPS!"); image correct (`auto_001800.png`); exit code 0. `.init_array` 195–300 ms |
+| L6 | Save from Windows copied into `saves/`, `--frames=1800 --shot-every=300` | ✅ OK | loads it and reaches the **movie menu** (555 coins, 3 %, `menu_001800.png`); saves are compatible; backups written to `saves_backup/` |
+| L7 | Frame rate | ⚠️ ~20 fps on screen (WSLg + Wayland) | D3D12 + X11: the **game loop** runs at 60.0 fps in the movie menu (step 3.1 ms) and 59.9–60.2 in the tutorial (step 5.0–6.4 ms), but nothing is shown on screen. llvmpipe: 11–14 fps (software rendering, expected). WSLg's Wayland backend (`SDL_VIDEODRIVER=wayland`) presented at only ~21 fps in the menu. **Correction (2026-12-17): those X11 figures are the game loop's; the window itself is black there, see L18.** Wayland, checked on screen: 20–21 fps in the tutorial |
+| L8 | Mixed-case paths against the real OBBs / `.bar` files | ✅ OK | the game boots and loads all its data on a case-sensitive file system (ext4); unit checks open/stat/create/unlink/rmdir with different case (`tests/hle_libc`) |
+| L9 | Audio | ⚠️ Partial | SDL device opened (`audio: pista 44100 Hz, 2 canales, PCM16 -> dispositivo SDL`, PulseAudio of WSLg), steady 171–174 KB/s, 0–1 dropouts while loading. **Not verified by ear** |
+| L10 | Videos | ✅ skipped as designed | `video: logo_hd.mp4 saltado (sin reproductor en Linux)`, same for the intro; the game continues |
+| L11 | Wizard without `zenity`/`kdialog` (typed path) | ✅ OK, seen | 2026-12-17, fresh `<home>`, `PATH` without the tools, driven with `xdotool`: wrong path → error screen → corrected path (quoted) + Enter → installed (13 files, SHA-256 verified, 3.7 s) → Enter → 300 frames, exit 0. **Fixed:** after an error the text field had lost the keyboard focus, so typing and Enter did nothing until it was clicked. Framebuffer captures `wizard2_nodialog_{welcome,error,installing,done}.png`; real window `wizard2_nodialog_window_{welcome,error,done}.png` (GLX) and `wizard2_wayland_window_nodialog.png` |
+| L12 | Wizard with `zenity` 4.0.1 (file dialog) | ✅ OK, seen | 2026-12-17, driven with `xdotool` (dialog on X11, `GSK_RENDERER=cairo`): Enter opens the dialog; Esc returns to the wizard; the button reopens it; APK selected with the mouse + OK → installing → *Cancelar* → error screen → *Elegir otro APK…* → installed (4.5 s) → Enter → 300 frames, exit 0. `wizard2_zenity_{welcome,dialog,dialog_path,installing,error,dialog_retry,done}.png`, `wizard2_wayland_window_zenity.png`. **NOT TESTED:** `kdialog` (not installed), the `.obb` multi-selection dialog, *Ver logs* / *Abrir carpeta de datos* |
+| L13 | Crash report | ✅ OK | `SIGABRT` sent to a running instance → `logs/crash-<date>.txt` (signal, registers, backtrace with `main`, `/proc/self/maps`) and `CIERRE INESPERADO: SIGABRT en libc.so.6+0x98E31 … Informe: logs/crash-….txt` in the log; exit status 134 |
+| L14 | Icon and cursor embedded from `resources/` | ✅ built / ⚠️ not seen | `zw_embed: cursor si (66636 bytes), icono si (128 px ventana…)`, log `cursor: zombi 48px (hotspot 1,0)`; **not confirmed by eye** |
+| L15 | Gamepad | ⚠️ **NOT TESTED** | the controller code (SDL GameController, HIDAPI hints, mapping wizard) is compiled unchanged and `gamecontrollerdb.txt` (749 Linux mappings) is loaded through `SDL_HINT_GAMECONTROLLERCONFIG_FILE`; no controller is visible inside WSL |
+| L16 | AppImage | ✅ OK | launches in WSLg (`--appimage-extract-and-run` not needed with libfuse2), `<home>` = `$XDG_DATA_HOME/zombiewood`, installed the APK and ran 900 frames (60 fps in the game loop; X11, so not seen on screen, see L18); bundles SDL2 + deps, **no** `libGLESv2`/`libEGL` (checked by the script; `ldd` resolves them to the system's) |
+| L17 | tar.gz | ✅ OK | extracted to an empty folder: starts, `<home>` = the extracted folder, `libSDL2` resolved from `lib/` (RUNPATH `$ORIGIN/lib`) |
+| L18 | What the window really shows under WSLg (photographed from Windows with `PrintWindow`, 2026-12-17) | ⚠️ X11: **black** / Wayland: ✅ | WSLg 1.0.71, Mesa 25.2.8. With SDL's default X11 backend the window is black with D3D12 (NVIDIA and AMD) and llvmpipe, while the framebuffer is correct. Not specific to the port: `es2gears_x11` is black too and `glxgears` is not (Mesa's EGL/X11 presentation, `Failed to attach to x11 shm`). `wizard2_x11_window_black.png`, `es2gears_x11_window_black.png`. With `SDL_VIDEODRIVER=wayland` the wizard and the tutorial are visible (`wizard2_wayland_window_*.png`, `game2_wayland_window.png`) |
+| L19 | `ZW_SETUP_SHOT` captures | ✅ NVIDIA, llvmpipe / ⚠️ AMD | with D3D12 on the AMD integrated GPU `glReadPixels` returned a flipped image with swapped colors, then a stale one; use `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA` or llvmpipe for evidence. Cause not investigated |
+
+Not tested on Linux: a native (non-WSL) desktop, Mesa Intel/AMD and the proprietary NVIDIA driver, Wayland on a real
+compositor, Steam Deck, physical gamepads, audio by ear, distributions other than Ubuntu 24.04, and long play sessions (the longest run was 1800 frames).
+
+Packages from `tools/package-linux.sh --clean` (from-scratch configure + build + ctest + packaging: 3 min 7 s):
+`Zombiewood-Linux-x86_64-0.2.2.AppImage` — 10,484,216 bytes — and `Zombiewood-Linux-x86_64-0.2.2.tar.gz` —
+9,801,042 bytes — each with its `.sha256` (the hashes change with every build). Highest glibc symbol version required
+by the binary and the bundled libraries: `GLIBC_2.38`.
+
 ## v0.2.0 — zombie cursor (2026-11-13)
 
 | Test | Result | Evidence / notes |
@@ -95,3 +132,38 @@ B1 fix.
 | Crash report (`logs/crash-*.dmp`) | Implemented | chained after the CPU core's host-fault logger; not triggered in normal runs |
 | User test of test build 1 (USB DualSense, Steam closed) | ✅ Gamepad works | reported by the owner; startup glitch traced to the logo video audio (fixed in test build 2) |
 | User test of test build 2 | ✅ OK | owner: game starts better, gamepad works; log: logo/intro video **0 audio dropouts**, steady 60 fps (step 5.3–5.6 ms), 1 game-audio dropout during loading |
+
+## v0.3.0 (feature/usability) — usability
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| Build + ctest | OK | 8/8 |
+| Game-state detection (`hud.cpp`) | OK | log `hud: estado del juego`: CLevel* appears at load start, `+0x100` is 1 only right after loading → rule "level exists and finished loading once"; pause flag `+0x1d4` |
+| Hide touch sticks (`Game.nativeXperiaToggleJoysticks(1)`) | ✅ | screenshots: sticks gone with `hud_sticks=hide`; `0` shows them again |
+| Controls with hidden sticks | ✅ | touch on the stick area and **WASD** (`sdlkey D`) move the player; screenshots before/after |
+| Button hints | ✅ | `P` / `Q` / `E` badges next to pause / weapon / medkit inside the scene; none in menus or while paused |
+| Menu in English | ✅ | Graphics and Controls windows fully translated (screenshots); Spanish unchanged |
+| Update check | ✅ | real GitHub: latest `v0.2.2` < 0.3.0 → no notice; simulated `v9.9.9` → banner with *Download* |
+| Gamepad hints with real controller, Auto mode switching by hand | ⏳ Pending user test | |
+
+## v0.3.0 — usability + Linux merged (2026-12-17)
+
+Both branches merged, same PC. Windows: NVIDIA RTX 3060, ANGLE D3D11. Linux: WSL2 Ubuntu 24.04, WSLg with
+`SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12` (the wizard with X11 + llvmpipe, driven by `xdotool`). Saves: a copy of the
+owner's (4,910 coins, 77 %). In-game input was sent with the port's own `--script` commands, not by hand. Screenshots are
+framebuffer captures (`wshot`, `ZW_SETUP_SHOT`), in `ZombiewoodDev\qa-merge030\`.
+
+| Test | Windows | Linux | Notes |
+|---|---|---|---|
+| Build + `ctest` | ✅ 8/8 | ✅ 8/8 | no compiler warnings about translated format strings (`T()` is marked `format_arg` for GCC) |
+| Wizard in Spanish and English: welcome → invalid file → error → real APK → installed → Play | ✅ | ✅ | Windows: the real file dialog (title per language); Linux: typed path, language taken from `LANG`. Installer stages and errors are translated too |
+| `zenity` title and filters in both languages | — | ✅ | checked on the command line the port launches; `kdialog` NOT TESTED |
+| F1 menu in both languages (Graphics, Controls, Audio, About) | ✅ | ✅ | *Backend* is shown on Windows and absent on Linux (Graphics and About) |
+| Load the save, enter scene 4 "Babysitter", move, pause | ✅ | ✅ | exit code 0 |
+| Touch sticks, *Automatic* | ✅ | ✅ | hidden with keyboard and gamepad, shown with mouse. **Fixed:** after the scene intro the game shows them again and the port re-hid them every 120 frames, i.e. ~6 s at 20 fps; now every 0.5 s of real time |
+| Button hints | ✅ | ✅ | `P`/`Q`/`E` with keyboard, `Start`/`RB`/`Y` with gamepad (simulated events), none while paused. They are also drawn during the scene's intro camera |
+| New version notice | ✅ | ✅ | real GitHub query (WinHTTP / `curl`): `v0.2.2`, no notice; simulated `v9.9.9`: banner in both languages. `wget` NOT TESTED |
+| Frame rate | 60 fps | 20–23 fps | Linux: WSLg + Wayland |
+
+Not tested: a physical gamepad and PlayStation glyphs in this build, audio by ear, Linux outside WSL2, *Always show* /
+*Always hide* after the merge, and a whole scene from start to finish.
