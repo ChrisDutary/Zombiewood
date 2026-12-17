@@ -14,8 +14,12 @@ runtime con el OpenGL ES del sistema (Mesa) en lugar de ANGLE y, por ahora, sin 
 > de tu APK. Los archivos del juego (`*.apk`, `*.obb`, `*.so`, `data/`) están excluidos en `.gitignore` y el script de
 > empaquetado se niega a generar un zip que los contenga.
 
-Estado: jugable a 60 fps (tutorial, menú de películas y la escena 1 "Body Count" completa, con guardado y carga; ver [`docs/QA.md`](docs/QA.md) para lo
-probado y lo no probado: mando físico y escenas 2+ sin probar). Sin conexión: los servidores de Gameloft ya no existen, así que tienda online, TapJoy, etc. no funcionan.
+Estado: jugable, a 60 fps en Windows (tutorial, menú de películas y la escena 1 "Body Count" completa, con guardado y carga; ver [`docs/QA.md`](docs/QA.md) para lo
+probado y lo no probado: mando físico y escenas 2+ sin probar). En Linux solo se ha ejecutado bajo WSL2, donde se vieron
+unos 20 fps en pantalla; un escritorio Linux nativo está sin probar. Sin conexión: los servidores de Gameloft ya no existen, así que tienda online, TapJoy, etc. no funcionan.
+
+> Desde la 0.3.0 el menú del port (F1) y el asistente están en **español e inglés** y siguen el idioma del sistema (se
+> cambia en *Gráficos → Idioma del menú*).
 
 ## Descargas
 
@@ -79,8 +83,8 @@ instalados, escribe o pega la ruta del APK en el campo de texto) y luego **Jugar
   (`$XDG_DATA_HOME/zombiewood`); el tar.gz los deja junto al binario. `ZOMBIEWOOD_HOME` tiene prioridad sobre ambos.
 - **Requisitos:** glibc 2.38 o superior (Ubuntu 24.04, Fedora 39, Debian 13…), X11 o Wayland, OpenGL ES 3.0 (Mesa o el
   driver del fabricante). SDL2 va incluido; las bibliotecas OpenGL ES/EGL son las del sistema.
-- **Límites conocidos:** los vídeos (logo, intro, "movie complete") se saltan por ahora; la opción *Backend* solo aplica
-  en Windows; Steam Deck sin probar. Las partidas son compatibles con la versión de Windows (copia `saves/`).
+- **Límites conocidos:** los vídeos (logo, intro, "movie complete") se saltan por ahora; no hay opción *Backend*
+  (es solo de Windows); probado solo bajo WSL2 (allí, unos 20 fps en pantalla); Steam Deck sin probar. Las partidas son compatibles con la versión de Windows (copia `saves/`).
 
 Guía completa, solución de problemas (FUSE, renderizado por software, WSL2) y detalles (en inglés):
 [`docs/LINUX.md`](docs/LINUX.md).
@@ -119,10 +123,13 @@ botones de PlayStation. Usa **Asistente: mapear con el mando** para asignar cada
 ## Configuración
 
 El menú **F1** (Zombiewood · Gráficos · Audio · Controles · Carpetas · Ayuda) guarda al instante en `zombiewood.json`:
-backend gráfico (D3D11 / OpenGL; pide reiniciar), resolución interna, filtrado, VSync, límite de FPS, pantalla completa,
+backend gráfico (solo Windows: D3D11 / OpenGL; pide reiniciar), resolución interna, filtrado, VSync, límite de FPS, pantalla completa,
 volúmenes, saltar vídeos, idioma (en, fr, de, es, it, pt, ja, ko, zh, ru; al reiniciar), zona muerta del mando, copias de
-seguridad, y el **cursor zombi** (on/off y tamaño 32/48/64/96 px; claves `cursor` y `cursor_size`). La referencia completa de claves, variables de entorno y opciones de línea de comandos está en
-[`docs/BUILD.md`](docs/BUILD.md).
+seguridad, y el **cursor zombi** (on/off y tamaño 32/48/64/96 px; claves `cursor` y `cursor_size`). Desde la 0.3.0
+también: **idioma del menú** (español/inglés, por defecto el del sistema), **sticks táctiles en pantalla** (automático /
+mostrar siempre / ocultar siempre), **ayudas de botones** junto al HUD y el **aviso de versión nueva** (*Ayuda → Acerca de*;
+en Linux necesita `curl` o `wget`). La referencia completa de claves, variables de entorno y opciones de línea de comandos
+está en [`docs/BUILD.md`](docs/BUILD.md).
 
 Las partidas están en `saves/` y el port hace copias automáticas en `saves_backup/` (al arrancar y cada vez que el juego
 sobrescribe un save).
@@ -131,7 +138,7 @@ sobrescribe un save).
 
 | Síntoma | Qué hacer |
 |---|---|
-| Ventana negra / fallo gráfico | F1 → Gráficos → Backend = `gl` y reinicia (o `"backend": "gl"` en `zombiewood.json`). |
+| Ventana negra / fallo gráfico | Windows: F1 → Gráficos → Backend = `gl` y reinicia (o `"backend": "gl"` en `zombiewood.json`). Linux: ver [`docs/LINUX.md`](docs/LINUX.md#troubleshooting). |
 | Faltan DLL (`VCRUNTIME`, `MSVCP140`) | Vienen en el zip: comprueba que extrajiste todos los archivos. Si no, instala el *Microsoft Visual C++ Redistributable 2015-2022 x64*. |
 | Sin vídeos / logo | Windows N: instala el *Media Feature Pack*; o pon `"skip_videos": true`. |
 | El instalador avisa de SHA-256 distinto | Tu APK/OBB no es la 1.5.3 original; puede funcionar mal. |
@@ -140,8 +147,8 @@ sobrescribe un save).
 | El mando no responde | Abre F1 → Controles → *Mando*: si el probador no reacciona, cierra Steam/DS4Windows o pon el driver en *Compatibilidad* y reinicia; luego usa el asistente de mapeo. |
 | Mensajes "Sending TapJoy request… / Response not valid" en el log | Normal sin red; se resumen automáticamente. |
 
-Si algo falla, adjunta `logs/zombiewood.log` (y cualquier `logs/crash-*.dmp`: desde la 0.2.2 el port escribe uno si se
-cierra inesperadamente). `ZW_TRACE_INPUT=1` traza la entrada.
+Si algo falla, adjunta `logs/zombiewood.log` (y cualquier `logs/crash-*.dmp`, `crash-*.txt` en Linux: desde la 0.2.2 el port
+escribe uno si se cierra inesperadamente). `ZW_TRACE_INPUT=1` traza la entrada.
 
 ### Mi antivirus borra o bloquea `zombiewood.exe`
 
@@ -159,15 +166,16 @@ En PCs de la universidad o del trabajo no te saltes las políticas del administr
 
 ## Probarlo en tu PC y reportar resultados
 
-Hasta ahora solo se ha probado en una PC (Windows 11, NVIDIA RTX 3060). Si lo pruebas en otra, abre un *issue* en el
+Hasta ahora solo se ha probado en una PC (Windows 11, NVIDIA RTX 3060; la versión de Linux en esa misma PC, bajo WSL2). Si lo pruebas en otra, abre un *issue* en el
 repositorio (o escribe al autor) con:
 
-1. Windows (versión/edición), CPU y GPU (`dxdiag` → pestaña Pantalla).
+1. Sistema (versión/edición de Windows, o distribución y escritorio de Linux), CPU y GPU (Windows: `dxdiag` → pestaña
+   Pantalla; Linux: la línea `GL_RENDERER` del log).
 2. Hasta dónde llegaste: asistente / instalación del APK / logo / intro / menú / partida, y los FPS (F1 → barra superior).
 3. ¿Se oye el audio? ¿Funcionan los vídeos? ¿Probaste un mando (cuál)?
 4. Si falla o se cierra: adjunta `logs\zombiewood.log` (junto al exe) y, si puedes, una captura (F12 → carpeta `screens\`).
 
-Prueba rápida si no arranca: en `zombiewood.json` cambia `"backend": "d3d11"` por `"gl"` y vuelve a abrirlo.
+Prueba rápida si no arranca en Windows: en `zombiewood.json` cambia `"backend": "d3d11"` por `"gl"` y vuelve a abrirlo.
 
 ## Compilar desde el código
 
@@ -193,7 +201,9 @@ El icono no se versiona (es arte del juego). Para incrustarlo en `zombiewood.exe
 pwsh tools/make_icon.ps1 -Source C:\ruta\a\tu\icono.jpg   # escribe resources/zombiewood.ico
 ```
 
-CMake lo detecta y lo usa como icono del exe (escritorio, Explorador, barra de tareas y ventana).
+CMake lo detecta y lo usa como icono del exe (escritorio, Explorador, barra de tareas y ventana). La versión de Linux
+incrusta el mismo archivo (icono de la ventana y del AppImage); los scripts que lo generan son de PowerShell: créalo en
+Windows o con `pwsh`.
 
 ### Cursor del juego (opcional)
 
@@ -204,7 +214,7 @@ figura de la mitad izquierda de la imagen; `-Whole` para usar la imagen entera):
 pwsh tools/make_cursor.ps1 -Source C:\ruta\a\cursor.png   # escribe resources/zombiewood_cursor.bin
 ```
 
-Sin él, el juego usa el cursor normal de Windows.
+Sin él, el juego usa el cursor normal del sistema (tanto en Windows como en Linux).
 
 ## Historial de cambios
 
@@ -217,16 +227,17 @@ El código propio de este repositorio es el runtime (cargador, HLE, frontend). U
 | Componente | Uso | Licencia |
 |---|---|---|
 | [SDL2](https://libsdl.org) | ventana, entrada, mandos, audio | zlib |
-| [ANGLE](https://chromium.googlesource.com/angle/angle) (vcpkg) | OpenGL ES 2/3 sobre Direct3D 11 / OpenGL | BSD de 3 cláusulas |
+| [ANGLE](https://chromium.googlesource.com/angle/angle) (vcpkg; solo Windows) | OpenGL ES 2/3 sobre Direct3D 11 / OpenGL | BSD de 3 cláusulas |
 | [dynarmic](https://github.com/azahar-emu/dynarmic) (fork de Azahar, commit `a466015`; parche local de *shadow space* en el manejador de excepciones) y sus externals (mcl, xbyak, Zydis/Zycore, fmt, robin-map, biscuit, oaknut) | recompilador JIT ARM32 → x64 | 0BSD (dynarmic); MIT/BSD los externals |
 | [Dear ImGui](https://github.com/ocornut/imgui) v1.91.9 | menú F1 y asistente | MIT |
 | [zlib](https://zlib.net) | descompresión del APK | zlib |
 | [nlohmann/json](https://github.com/nlohmann/json) | configuración | MIT |
 | [Boost](https://www.boost.org) (ICL, Variant; cabeceras) | requisito de dynarmic | Boost Software License |
 | [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) | mapeos de mandos (`gamecontrollerdb.txt`) | zlib |
-| Windows Media Foundation | vídeos H.264/AAC | componente del sistema |
+| Windows Media Foundation | vídeos H.264/AAC (Windows) | componente del sistema |
+| [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) | genera el AppImage (herramienta de empaquetado, no se distribuye) | MIT |
 
-Los textos de licencia completos viajan en `licenses/` dentro del zip. *Zombiewood* es propiedad de sus respectivos titulares
+Los textos de licencia completos viajan en `licenses/` dentro de cada paquete (los de Linux incluyen también las de las dependencias de SDL2 empaquetadas). *Zombiewood* es propiedad de sus respectivos titulares
 (Gameloft / TechJ5 Games); este proyecto no está afiliado a ellos, no redistribuye su contenido y requiere una copia legítima.
 
 ## Legal

@@ -1,14 +1,16 @@
 # Codigo comun + una implementacion por plataforma de platform.h (dialogos, informe de cierre, icono/cursor
 # incrustados) y de video.h (Media Foundation en Windows; en Linux los videos se saltan).
 add_library(zw_frontend STATIC window.cpp game.cpp input.cpp png.cpp
-                               settings.cpp setup.cpp menu.cpp saves.cpp cursor.cpp)
+                               settings.cpp setup.cpp menu.cpp saves.cpp cursor.cpp i18n.cpp hud.cpp update_check.cpp)
+target_compile_definitions(zw_frontend PUBLIC ZW_VERSION="${PROJECT_VERSION}")
 target_link_libraries(zw_frontend PUBLIC zw_core zw_imgui zw_installer zw_hle_libc SDL2::SDL2
                                   PRIVATE zw_loader zw_cpu zw_hle_gles zw_hle_audio zw_jni zw_gles)
 target_include_directories(zw_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 if(WIN32)
   target_sources(zw_frontend PRIVATE video.cpp platform_win.cpp)
-  # mf*: videos; comdlg32: dialogo de abrir archivo; dbghelp: informe de cierre inesperado (MiniDumpWriteDump).
-  target_link_libraries(zw_frontend PRIVATE mfplat mfreadwrite mfuuid ole32 comdlg32 dbghelp)
+  # mf*: videos; comdlg32: dialogo de abrir archivo; dbghelp: informe de cierre inesperado (MiniDumpWriteDump);
+  # winhttp: aviso de version nueva (en Linux se usa el curl/wget del sistema, sin dependencias de build).
+  target_link_libraries(zw_frontend PRIVATE mfplat mfreadwrite mfuuid ole32 comdlg32 dbghelp winhttp)
 else()
   target_sources(zw_frontend PRIVATE video_linux.cpp platform_linux.cpp)
   target_link_libraries(zw_frontend PRIVATE ${CMAKE_DL_LIBS})

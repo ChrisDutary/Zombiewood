@@ -15,11 +15,14 @@ of ANGLE and no video playback yet; see [`docs/LINUX.md`](docs/LINUX.md).
 > your APK. Game files (`*.apk`, `*.obb`, `*.so`, `data/`) are excluded in `.gitignore`, and the packaging script refuses
 > to build a zip that contains them.
 
-Status: playable at 60 fps (tutorial, movie menu and scene 1 "Body Count" fully completed, with saving and loading; see
+Status: playable, at 60 fps on Windows (tutorial, movie menu and scene 1 "Body Count" fully completed, with saving and loading; see
 [`docs/QA.md`](docs/QA.md) for what has and has not been tested: physical gamepads and scenes 2+ are untested).
+On Linux it has only been run under WSL2, where about 20 fps were seen on screen; a native Linux desktop is untested.
 Offline only: Gameloft's servers no longer exist, so the online store, TapJoy, etc. do not work.
 
-> The in-game port menu (F1) is currently in Spanish; menu names are given below as *Spanish (English)*.
+> Since 0.3.0 the port menu (F1) is available in **English and Spanish** and follows your system language
+> (change it in *Graphics → Menu language*). Older versions only had Spanish menus; some names below still show
+> the Spanish label in parentheses for those versions.
 
 ## Downloads
 
@@ -82,8 +85,8 @@ or paste the APK path into the text field), then **Jugar / Play (Enter)**. `--in
   (`$XDG_DATA_HOME/zombiewood`); the tar.gz keeps them next to the binary. `ZOMBIEWOOD_HOME` overrides both.
 - **Requirements:** glibc 2.38+ (Ubuntu 24.04, Fedora 39, Debian 13…), X11 or Wayland, OpenGL ES 3.0 (Mesa or the vendor
   driver). SDL2 is bundled; the OpenGL ES/EGL libraries are the system's.
-- **Known limits:** videos (logo, intro, "movie complete") are skipped for now; the *Backend* option only applies to
-  Windows; Steam Deck is untested. Saves are compatible with the Windows version (copy `saves/`).
+- **Known limits:** videos (logo, intro, "movie complete") are skipped for now; there is no *Backend* option (it is
+  Windows-only); tested only under WSL2 (about 20 fps on screen there); Steam Deck is untested. Saves are compatible with the Windows version (copy `saves/`).
 
 Full guide, troubleshooting (FUSE, software rendering, WSL2) and details: [`docs/LINUX.md`](docs/LINUX.md).
 
@@ -123,11 +126,12 @@ listed but nothing reacts, close Steam/DS4Windows (they can take exclusive contr
 ## Configuration
 
 The **F1** menu (Zombiewood · Gráficos/Graphics · Audio · Controles/Controls · Carpetas/Folders · Ayuda/Help) saves
-instantly to `zombiewood.json`: graphics backend (D3D11 / OpenGL; requires a restart), internal resolution, filtering,
+instantly to `zombiewood.json`: graphics backend (Windows only: D3D11 / OpenGL; requires a restart), internal resolution, filtering,
 VSync, FPS limit, fullscreen, volumes, skip videos, language (en, fr, de, es, it, pt, ja, ko, zh, ru; on restart),
 gamepad dead zone, backups, and the **zombie cursor** (on/off and size 32/48/64/96 px; keys `cursor` and
-`cursor_size`). The full reference of keys, environment variables and command-line options is in
-[`docs/BUILD.md`](docs/BUILD.md).
+`cursor_size`). Since 0.3.0 also: **menu language**, **on-screen touch sticks** (automatic / always show / always
+hide), **button hints** next to the HUD and the **new version notice** (*Help → About*; on Linux it needs `curl` or
+`wget`). The full reference of keys, environment variables and command-line options is in [`docs/BUILD.md`](docs/BUILD.md).
 
 Saves are stored in `saves/`, and the port makes automatic copies in `saves_backup/` (at startup and every time the game
 overwrites a save).
@@ -136,7 +140,7 @@ overwrites a save).
 
 | Symptom | What to do |
 |---|---|
-| Black window / graphics glitch | F1 → Gráficos (Graphics) → Backend = `gl` and restart (or `"backend": "gl"` in `zombiewood.json`). |
+| Black window / graphics glitch | Windows: F1 → Gráficos (Graphics) → Backend = `gl` and restart (or `"backend": "gl"` in `zombiewood.json`). Linux: see [`docs/LINUX.md`](docs/LINUX.md#troubleshooting). |
 | Missing DLLs (`VCRUNTIME`, `MSVCP140`) | They ship in the zip; make sure you extracted every file. Otherwise install the *Microsoft Visual C++ Redistributable 2015-2022 x64*. |
 | No videos / logo | Windows N: install the *Media Feature Pack*; or set `"skip_videos": true`. |
 | The installer warns about a different SHA-256 | Your APK/OBB is not the original 1.5.3; it may misbehave. |
@@ -145,8 +149,8 @@ overwrites a save).
 | The gamepad does not respond | Open F1 → Controles → *Mando*: if the tester does not react, close Steam/DS4Windows or set the driver to *Compatibilidad* and restart; then use the mapping wizard. |
 | "Sending TapJoy request… / Response not valid" messages in the log | Normal without a network; they are summarized automatically. |
 
-If something fails, attach `logs/zombiewood.log` (and any `logs/crash-*.dmp` file: since 0.2.2 the port writes one
-when it closes unexpectedly). `ZW_TRACE_INPUT=1` traces input.
+If something fails, attach `logs/zombiewood.log` (and any `logs/crash-*.dmp` file, `crash-*.txt` on Linux: since 0.2.2 the
+port writes one when it closes unexpectedly). `ZW_TRACE_INPUT=1` traces input.
 
 ### My antivirus deletes or blocks `zombiewood.exe`
 
@@ -163,15 +167,16 @@ On school/work computers, do not bypass the administrator's policies; use your o
 
 ## Testing it on your PC and reporting results
 
-So far it has only been tested on one PC (Windows 11, NVIDIA RTX 3060). If you try it on another one, open an *issue*
+So far it has only been tested on one PC (Windows 11, NVIDIA RTX 3060; the Linux build on the same PC, under WSL2). If you try it on another one, open an *issue*
 in the repository with:
 
-1. Windows (version/edition), CPU and GPU (`dxdiag` → Display tab).
+1. System (Windows version/edition or Linux distribution and desktop), CPU and GPU (Windows: `dxdiag` → Display tab;
+   Linux: the `GL_RENDERER` line of the log).
 2. How far you got: wizard / APK installation / logo / intro / menu / gameplay, and the FPS (F1 → top bar).
 3. Can you hear the audio? Do the videos play? Did you try a gamepad (which one)?
 4. If it fails or closes: attach `logs\zombiewood.log` (next to the exe) and, if possible, a screenshot (F12 → `screens\` folder).
 
-Quick fix if it does not start: in `zombiewood.json` change `"backend": "d3d11"` to `"gl"` and open it again.
+Quick fix if it does not start on Windows: in `zombiewood.json` change `"backend": "d3d11"` to `"gl"` and open it again.
 
 ## Building from source
 

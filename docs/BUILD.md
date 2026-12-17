@@ -91,7 +91,7 @@ All keys are optional (the comments exist only on this page):
   "game_dir": "data",                     // lib/, obb/, res/raw/, assets/ (relative to <home> or absolute)
   "lib": "...", "assets_dir": "...", "videos_dir": "...", "screens_dir": "...",  // override the derived paths
   "vfs": { "data_dir": "data", "saves_dir": "saves", "obb_dir": "..." },
-  "backend": "d3d11",                     // ANGLE: "d3d11" | "gl" (desktop OpenGL) | "vulkan" | "d3d9"; on restart
+  "backend": "d3d11",                     // ANGLE: "d3d11" | "gl" (desktop OpenGL) | "vulkan" | "d3d9"; on restart (Windows only)
   "width": 1280, "height": 720, "fullscreen": false,
   "internal_width": 1280, "internal_height": 720,   // resolution the game renders at (scaled with letterbox)
   "internal_follows_window": false,                 // true: internal resolution = window (GL2JNILib.resize on change)
@@ -102,6 +102,10 @@ All keys are optional (the comments exist only on this page):
   "volume": 1.0, "video_volume": 1.0, "mute": false,
   "audio_latency": "normal",                        // (0.2.2) "low" 80 ms | "normal" 150 ms | "safe" 250 ms; on restart
   "pad_driver": "auto",                             // (0.2.2) "auto" (SDL HIDAPI) | "compat" (no HIDAPI); on restart
+  "ui_language": "auto",                            // (0.3.0) menu/wizard language: "auto" (system) | "es" | "en"
+  "hud_sticks": "auto",                             // (0.3.0) touch sticks: "auto" (hide with keyboard/gamepad) | "show" | "hide"
+  "button_hints": true,                             // (0.3.0) key/button badges next to the HUD buttons
+  "update_check": true,                             // (0.3.0) check GitHub releases once a day (cache: update_check.json)
   "skip_videos": false, "play_logo": true,          // res/raw videos (logo at startup, intro, moviecomplete)
   "language": 0,                                    // 0 en,1 fr,2 de,3 es,4 it,5 pt,6 ja,7 ko,8 zh,9 ru (on restart)
   "backups_keep": 20,                               // number of save backup sets
@@ -111,12 +115,12 @@ All keys are optional (the comments exist only on this page):
 
 ### Menu (F1)
 
-Top bar in the style of Ship of Harkinian (labels currently in Spanish): **Zombiewood** (pause/resume, screenshot,
-quit), **Gráficos / Graphics** (backend, internal resolution, filtering, VSync, FPS limit, fullscreen, show FPS, skip
-videos, language, cursor), **Audio** (game and video volume, mute), **Controles / Controls** (remapping: "Cambiar" /
+Top bar in the style of Ship of Harkinian, in English or Spanish (`ui_language`; it follows the system by default): **Zombiewood** (pause/resume, screenshot,
+quit), **Gráficos / Graphics** (backend on Windows, internal resolution, filtering, VSync, FPS limit, fullscreen, show FPS, skip
+videos, game language, menu language, cursor, touch sticks, button hints), **Audio** (game and video volume, mute), **Controles / Controls** (remapping: "Cambiar" /
 Change, then press a key or gamepad button; "+" adds, "x" deletes; dead zone, mouse), **Carpetas / Folders** (open
-saves, backups, logs, screenshots, data; back up now) and **Ayuda / Help**. Changes are saved instantly to
-`zombiewood.json`; backend and language require a restart. While the menu owns the mouse or keyboard, those events do
+saves, backups, logs, screenshots, data; back up now) and **Ayuda / Help** (about, new version check). Changes are saved instantly to
+`zombiewood.json`; backend and game language require a restart. While the menu owns the mouse or keyboard, those events do
 not reach the game.
 
 ### Videos
@@ -186,7 +190,7 @@ is about building.
 # Debian / Ubuntu
 sudo apt install build-essential cmake ninja-build pkg-config git \
      libsdl2-dev zlib1g-dev nlohmann-json3-dev libboost-dev libgles-dev libegl-dev
-# optional at run time: zenity (file dialog); for packaging: curl file
+# optional at run time: zenity (file dialog), curl or wget (new version notice); for packaging: curl file
 ```
 
 Other distributions: the equivalents of those packages (Fedora: `gcc-c++ cmake ninja-build SDL2-devel zlib-devel
@@ -211,8 +215,9 @@ Run it from the build tree with `$HOME/zw/build/linux-release/src/frontend/zombi
 [`LINUX.md`](LINUX.md#where-the-data-lives-home) for how `<home>` is chosen (AppImage → `~/.local/share/zombiewood`).
 
 Under **WSL2** the default renderer is llvmpipe (software, ~12 fps). Use the GPU with
-`GALLIUM_DRIVER=d3d12 ./zombiewood`. If the window is black, add `SDL_VIDEODRIVER=wayland` (~20 fps; see
-[`LINUX.md`](LINUX.md#troubleshooting)).
+`GALLIUM_DRIVER=d3d12 ./zombiewood`. If the window is black, add `SDL_VIDEODRIVER=wayland` (~20 fps on screen; see
+[`LINUX.md`](LINUX.md#troubleshooting)). With the black X11 window the FPS counter still says 60: that is the game loop,
+not what is presented.
 
 ### Optional icon and cursor
 

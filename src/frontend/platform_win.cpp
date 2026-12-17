@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <dbghelp.h>
+#include <winhttp.h>
 
 #include <SDL_syswm.h>
 
@@ -12,6 +13,7 @@
 
 #include "core/log.h"
 #include "core/paths.h"
+#include "frontend/i18n.h"
 
 namespace zw::platform {
 namespace {
@@ -100,7 +102,7 @@ std::vector<std::filesystem::path> OpenFileDialog(SDL_Window* owner, const char*
   filter.push_back(L'\0');
   filter += L"*." + ext;
   filter.push_back(L'\0');
-  filter += L"Todos los archivos";
+  filter += Wide(T("Todos los archivos"));
   filter.push_back(L'\0');
   filter += L"*.*";
   filter.push_back(L'\0');
@@ -127,6 +129,42 @@ std::vector<std::filesystem::path> OpenFileDialog(SDL_Window* owner, const char*
   }
   for (; *p; p += wcslen(p) + 1) out.push_back(first / p);
   return out;
+}
+
+std::string HttpsGet(const std::string& host, const std::string& path) {
+  std::string body;
+  HINTERNET s = WinHttpOpen(Wide("Zombiewood-port/" ZW_VERSION).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                            WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+  if (!s) return body;
+  WinHttpSetTimeouts(s, 5000, 5000, 5000, 8000);
+  if (HINTERNET c = WinHttpConnect(s, Wide(host.c_str()).c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0)) {
+    if (HINTERNET r = WinHttpOpenRequest(c, L"GET", Wide(path.c_str()).c_str(), nullptr, WINHTTP_NO_REFERER,
+                                         WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)) {
+      const wchar_t* hdr = L"Accept: application/vnd.github+json\r\n";
+      if (WinHttpSendRequest(r, hdr, static_cast<DWORD>(-1L), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+          WinHttpReceiveResponse(r, nullptr)) {
+        DWORD status = 0, len = sizeof status;
+        WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status,
+                            &len, WINHTTP_NO_HEADER_INDEX);
+        if (status == 200) {
+          DWORD avail = 0;
+          while (WinHttpQueryDataAvailable(r, &avail) && avail) {
+            std::string chunk(avail, '\0');
+            DWORD got = 0;
+            if (!WinHttpReadData(r, chunk.data(), avail, &got) || !got) break;
+            body.append(chunk.data(), got);
+            if (body.size() > (4u << 20)) break;  // tope de seguridad
+          }
+        } else {
+          log::Info("actualizacion: GitHub respondio {}", status);
+        }
+      }
+      WinHttpCloseHandle(r);
+    }
+    WinHttpCloseHandle(c);
+  }
+  WinHttpCloseHandle(s);
+  return body;
 }
 
 }  // namespace zw::platform

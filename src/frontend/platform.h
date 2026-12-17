@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 #include <SDL.h>
@@ -29,5 +30,16 @@ bool HasFileDialog();
 // Dialogo "abrir archivo". filter_ext sin punto ("apk", "obb"). Vacio = cancelado o sin dialogo.
 std::vector<std::filesystem::path> OpenFileDialog(SDL_Window* owner, const char* title, const char* filter_name,
                                                   const char* filter_ext, bool multi);
+
+// GET anonimo a https://<host><path> (aviso de version nueva). Cuerpo de la respuesta, o vacio si falla. Bloquea unos
+// segundos como mucho: llamar desde un hilo. Windows: WinHTTP. Linux: el curl o wget del sistema; sin ninguno, vacio.
+std::string HttpsGet(const std::string& host, const std::string& path);
+
+// Solo Windows elige backend grafico ("backend", ANGLE); en Linux es el EGL del sistema y el menu no lo muestra.
+#ifdef _WIN32
+inline constexpr bool kHasGraphicsBackends = true;
+#else
+inline constexpr bool kHasGraphicsBackends = false;
+#endif
 
 }  // namespace zw::platform

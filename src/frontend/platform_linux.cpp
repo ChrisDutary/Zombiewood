@@ -5,6 +5,7 @@
 #include <execinfo.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <spawn.h>
 #include <sys/wait.h>
 #include <ucontext.h>
 #include <unistd.h>
@@ -19,6 +20,7 @@
 #include "core/log.h"
 #include "core/paths.h"
 #include "core/platform.h"
+#include "frontend/i18n.h"
 
 // Generados en el build por tools/embed/zw_embed.cpp (tamano 0 si no habia arte en resources/).
 extern const unsigned char zw_embedded_cursor[];
@@ -156,38 +158,37 @@ Tool DialogTool() {
   return t;
 }
 
-// Ejecuta argv y devuelve su stdout. ok = termino con codigo 0 (Aceptar).
-std::string RunCapture(const std::vector<std::string>& args, bool& ok) {
+// Ejecuta argv y devuelve su stdout. ok = termino con codigo 0 (Aceptar). posix_spawn y no fork: el aviso de version
+// nueva lo llama desde un hilo mientras el juego arranca en otros.
+std::string RunCapture(const std::vector<std::string>& args, bool& ok, bool quiet = false) {
   ok = false;
   int fds[2];
-  if (pipe(fds) != 0) return {};
-  const pid_t pid = fork();
-  if (pid < 0) {
-    ::close(fds[0]);
-    ::close(fds[1]);
-    return {};
-  }
-  if (pid == 0) {
-    ::dup2(fds[1], STDOUT_FILENO);
-    ::close(fds[0]);
-    ::close(fds[1]);
-    // Dentro de un AppImage LD_LIBRARY_PATH apunta a las bibliotecas empaquetadas: las herramientas del sistema
-    // deben usar las suyas.
-    unsetenv("LD_LIBRARY_PATH");
-    std::vector<char*> argv;
-    for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
-    argv.push_back(nullptr);
-    execvp(argv[0], argv.data());
-    _exit(127);
-  }
+  if (pipe2(fds, O_CLOEXEC) != 0) return {};
+  std::vector<char*> argv, env;
+  for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+  argv.push_back(nullptr);
+  // Dentro de un AppImage LD_LIBRARY_PATH puede apuntar a las bibliotecas empaquetadas: las herramientas del sistema
+  // deben usar las suyas.
+  for (char** e = environ; e && *e; ++e)
+    if (std::strncmp(*e, "LD_LIBRARY_PATH=", 16) != 0) env.push_back(*e);
+  env.push_back(nullptr);
+  posix_spawn_file_actions_t fa;
+  posix_spawn_file_actions_init(&fa);
+  posix_spawn_file_actions_adddup2(&fa, fds[1], STDOUT_FILENO);
+  if (quiet) posix_spawn_file_actions_addopen(&fa, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+  pid_t pid = 0;
+  const int err = posix_spawnp(&pid, argv[0], &fa, nullptr, argv.data(), env.data());
+  posix_spawn_file_actions_destroy(&fa);
   ::close(fds[1]);
   std::string out;
-  char buf[4096];
-  for (ssize_t r; (r = ::read(fds[0], buf, sizeof buf)) > 0;) out.append(buf, static_cast<std::size_t>(r));
+  if (err == 0) {
+    char buf[4096];
+    for (ssize_t r; (r = ::read(fds[0], buf, sizeof buf)) > 0;) out.append(buf, static_cast<std::size_t>(r));
+    int status = 0;
+    waitpid(pid, &status, 0);
+    ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+  }
   ::close(fds[0]);
-  int status = 0;
-  waitpid(pid, &status, 0);
-  ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
   return out;
 }
 
@@ -238,7 +239,7 @@ std::vector<std::filesystem::path> OpenFileDialog(SDL_Window*, const char* title
   std::vector<std::string> args;
   if (tool == Tool::Zenity) {
     args = {"zenity", "--file-selection", std::string("--title=") + title,
-            std::format("--file-filter={} (*.{}) | *.{} *.{}", filter_name, ext, ext, upper), "--file-filter=Todos los archivos | *"};
+            std::format("--file-filter={} (*.{}) | *.{} *.{}", filter_name, ext, ext, upper), std::string("--file-filter=") + T("Todos los archivos") + " | *"};
     if (multi) {
       args.push_back("--multiple");
       args.push_back("--separator=\n");
@@ -260,6 +261,28 @@ std::vector<std::filesystem::path> OpenFileDialog(SDL_Window*, const char* title
     i = j + 1;
   }
   return out;
+}
+
+std::string HttpsGet(const std::string& host, const std::string& path) {
+  const std::string url = "https://" + host + path;
+  const std::string ua = "Zombiewood-port/" ZW_VERSION, accept = "Accept: application/vnd.github+json";
+  std::vector<std::string> args;
+  if (InPath("curl"))
+    args = {"curl", "-fsSL", "--proto", "=https", "--connect-timeout", "5", "--max-time", "15", "--max-filesize", "4194304",
+            "-A", ua, "-H", accept, url};
+  else if (InPath("wget"))
+    args = {"wget", "-q", "-O", "-", "-T", "8", "-t", "1", "-U", ua, "--header=" + accept, url};
+  else {
+    log::Info("actualizacion: ni curl ni wget instalados; no se comprueba si hay version nueva");
+    return {};
+  }
+  bool ok = false;
+  std::string body = RunCapture(args, ok, true);
+  if (!ok) {
+    log::Info("actualizacion: {} no pudo consultar GitHub", args[0]);
+    body.clear();
+  }
+  return body;
 }
 
 }  // namespace zw::platform

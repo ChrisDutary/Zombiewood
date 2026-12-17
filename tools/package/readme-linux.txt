@@ -11,15 +11,16 @@ REQUIREMENTS
   Debian 13, current Arch...), X11 or Wayland.
 - OpenGL ES 3.0 through the system EGL (Mesa or the vendor driver).
 - Your APK (the "big" one with archiveObbCache, or the APK + the main/patch OBBs).
-- Optional: zenity or kdialog, for the "choose APK" file dialog.
+- Optional: zenity or kdialog, for the "choose APK" file dialog; curl or wget,
+  for the new version notice.
 
 INSTALLATION (AppImage)
 1. chmod +x Zombiewood-Linux-x86_64-@VERSION@.AppImage
 2. ./Zombiewood-Linux-x86_64-@VERSION@.AppImage
-   Since there is no data yet, a wizard appears: "Elegir APK... (Enter)"
-   (Choose APK) -> select your APK. Without zenity/kdialog, type or paste the
+   Since there is no data yet, a wizard appears: "Choose APK... (Enter)"
+   ("Elegir APK" in Spanish) -> select your APK. Without zenity/kdialog, type or paste the
    path of the APK into the text field instead. It takes a few seconds.
-3. "Jugar (Enter)" (Play).
+3. "Play (Enter)" ("Jugar").
 Everything that gets created (data/, saves/, saves_backup/, logs/,
 zombiewood.json) goes to ~/.local/share/zombiewood (or $XDG_DATA_HOME/zombiewood;
 set ZOMBIEWOOD_HOME to use another folder). To remove the game, delete the
@@ -42,14 +43,16 @@ DEFAULT CONTROLS
   Medkit: E   Weapon: Q   Pause: P   Accept (>>): Space
   Back: Esc   Game menu: Tab   Port menu: F1
   Screenshot: F12   Fullscreen: F11 or Alt+Enter
-  Gamepad: sticks, A/B/X/Y, RB, Start, Back (remappable in F1 > Controles)
+  Gamepad: sticks, A/B/X/Y, RB, Start, Back (remappable in F1 > Controls)
 
 KNOWN LIMITS ON LINUX
 - Videos (logo, intro, "movie complete") are not played yet: they are skipped.
-- The "Backend" option of the F1 menu only applies to Windows.
+- Tested only under WSL2 so far (about 20 fps on screen there). If the window is
+  black under WSL2, run it with SDL_VIDEODRIVER=wayland.
 - Steam Deck / SteamOS: untested.
 - If something fails, check logs/zombiewood.log (and logs/crash-*.txt) in the
   data folder.
 
 Full documentation, configuration and licenses: README.md, LINUX.md,
-LICENSE.txt and licenses/. (The port menu is currently in Spanish.)
+LICENSE.txt and licenses/.
+The port menu is in English and Spanish: F1 > Graphics > Menu language.

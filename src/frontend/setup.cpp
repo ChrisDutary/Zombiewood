@@ -16,6 +16,7 @@
 #include "core/config.h"
 #include "core/log.h"
 #include "core/paths.h"
+#include "frontend/i18n.h"
 #include "frontend/platform.h"
 #include "frontend/png.h"
 #include "frontend/settings.h"
@@ -27,6 +28,29 @@ namespace fs = std::filesystem;
 namespace {
 
 std::string U8(const fs::path& p) { return PathToUtf8(p); }
+
+// El instalador (zw_installer) no depende del frontend y escribe sus mensajes en espanol, con nombres de archivo y
+// numeros intercalados: aqui se traducen por fragmentos para mostrarlos en el asistente. El log queda como estaba.
+std::string TrInstaller(std::string msg) {
+  static const char* const kParts[] = {
+      "cancelado por el usuario", "no se puede abrir ", "lectura fuera del fichero (ZIP danado?)",
+      "no es un ZIP/APK valido (sin directorio central)", "cabecera local ZIP invalida: ", "metodo ZIP ", " no soportado",
+      "datos deflate corruptos", "entrada truncada", "CRC incorrecto (APK danado o incompleto)", "CRC incorrecto (APK danado)",
+      " truncado", "no se puede escribir ", "disco lleno o error de escritura: ", "Extrayendo ", "Copiando ", "Leyendo el APK",
+      "el APK no contiene ", " no contiene ", " (no es Zombiewood?)", " ni assets/", "falta el OBB principal (",
+      "Elige el APK grande (con ", ") o indica los .obb.", "falta el OBB de parche (", "el juego arrancara sin el.",
+      "OBB no esperado (otra version?): ", "OBB main con SHA-256 desconocido: version distinta o archivo danado.",
+      "OBB patch con SHA-256 desconocido: version distinta o archivo danado.", " tiene un SHA-256 desconocido (",
+      "no es la version ", " soportada; puede no funcionar.", "libgenerator.so distinto del esperado (no lo usa el port).",
+      "infoversion.txt dice ", " (soportada: "};
+  for (const char* es : kParts) {
+    const char* tr = T(es);
+    if (tr == es) continue;
+    const std::size_t n = std::char_traits<char>::length(es);
+    for (std::size_t i = msg.find(es); i != std::string::npos; i = msg.find(es, i + std::char_traits<char>::length(tr))) msg.replace(i, n, tr);
+  }
+  return msg;
+}
 
 class SetupUi {
  public:
@@ -91,22 +115,22 @@ class SetupUi {
     log::Info("setup: APK {}: zip {}, lib {}, archiveObbCache {} partes, game.apk {}, videos {}", U8(apk), info.ok, info.has_lib,
               info.obb_cache_parts, info.has_inner_apk, info.has_videos);
     if (!info.ok || !info.error.empty()) {
-      Fail("El archivo elegido no es un APK de Zombiewood valido:\n" + (info.error.empty() ? std::string("ZIP ilegible") : info.error));
+      Fail(T("El archivo elegido no es un APK de Zombiewood valido:\n") + (info.error.empty() ? std::string(T("ZIP ilegible")) : info.error));
       return;
     }
     if (!info.has_obb_cache && obbs.empty()) {
       obbs = installer::FindObbsNear(apk);
       if (obbs.empty()) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Zombiewood",
-                                 "Este APK no trae los datos (OBB).\n\nElige ahora los archivos main.1501...obb y "
-                                 "patch.15325...obb de tu copia del juego (normalmente en Android/obb/"
-                                 "com.gameloft.android.ANMP.GloftZOHM).",
+                                 T("Este APK no trae los datos (OBB).\n\nElige ahora los archivos main.1501...obb y "
+                                   "patch.15325...obb de tu copia del juego (normalmente en Android/obb/"
+                                   "com.gameloft.android.ANMP.GloftZOHM)."),
                                  win_);
         obbs = PickObbDialog(win_);
         if (obbs.empty()) {
-          Fail(platform::HasFileDialog() ? "Sin los archivos .obb no se puede instalar el juego."
-                                         : "Sin los archivos .obb no se puede instalar el juego.\nCopia main.1501...obb y "
-                                           "patch.15325...obb junto al APK (o usa --obb=<archivo>) y vuelve a intentarlo.");
+          Fail(platform::HasFileDialog() ? T("Sin los archivos .obb no se puede instalar el juego.")
+                                         : T("Sin los archivos .obb no se puede instalar el juego.\nCopia main.1501...obb y "
+                                             "patch.15325...obb junto al APK (o usa --obb=<archivo>) y vuelve a intentarlo."));
           return;
         }
       }
@@ -144,17 +168,17 @@ class SetupUi {
   void PathField(float w, bool with_exit) {
     if (platform::HasFileDialog()) return;
     ImGui::Spacing();
-    ImGui::TextUnformatted("Escribe o pega (Ctrl+V) la ruta completa del APK:");
+    ImGui::TextUnformatted(T("Escribe o pega (Ctrl+V) la ruta completa del APK:"));
     ImGui::SetNextItemWidth(w - 260);
     if (!std::exchange(path_focused_, true)) ImGui::SetKeyboardFocusHere();  // listo para escribir/pegar sin clic
     const bool entered = ImGui::InputText("##apk_path", path_buf_, sizeof path_buf_, ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    const bool clicked = ImGui::Button("Instalar", ImVec2(120, 0));
+    const bool clicked = ImGui::Button(T("Instalar"), ImVec2(120, 0));
     if (with_exit) {
       ImGui::SameLine();
-      if (ImGui::Button("Salir", ImVec2(120, 0))) done_ = true;
+      if (ImGui::Button(T("Salir"), ImVec2(120, 0))) done_ = true;
     }
-    ImGui::TextDisabled("Instala zenity o kdialog para tener un dialogo de archivos, o usa --install=<apk>.");
+    ImGui::TextDisabled("%s", T("Instala zenity o kdialog para tener un dialogo de archivos, o usa --install=<apk>."));
     if (entered || clicked || std::exchange(enter_, false)) {
       // Quitar espacios y comillas de los extremos (rutas arrastradas desde el gestor de archivos) y expandir ~.
       std::string p = path_buf_;
@@ -183,72 +207,72 @@ class SetupUi {
     ImGui::Begin("##setup", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::SetCursorPos(ImVec2(40, 30));
     ImGui::BeginGroup();
-    ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.35f, 1), "ZOMBIEWOOD  -  port nativo para PC");
+    ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.35f, 1), T("ZOMBIEWOOD  -  port nativo para PC"));
     ImGui::Separator();
     ImGui::Spacing();
     const float w = std::min(vp->Size.x - 80, 900.0f);
     ImGui::PushTextWrapPos(40 + w);
     switch (state_) {
       case State::Welcome:
-        ImGui::TextUnformatted("No se encontraron los datos del juego.");
+        ImGui::TextUnformatted(T("No se encontraron los datos del juego."));
         ImGui::Spacing();
         ImGui::TextUnformatted(
-            "Este port no incluye ningun archivo de Zombiewood: necesitas tu propia copia del juego para Android "
-            "(version 1.5.3). Elige el APK:");
-        ImGui::BulletText("el APK grande (incluye assets/archiveObbCache.zip.00N con los OBB), o");
-        ImGui::BulletText("el APK original + los archivos main.1501...obb y patch.15325...obb.");
+            T("Este port no incluye ningun archivo de Zombiewood: necesitas tu propia copia del juego para Android "
+              "(version 1.5.3). Elige el APK:"));
+        ImGui::BulletText(T("el APK grande (incluye assets/archiveObbCache.zip.00N con los OBB), o"));
+        ImGui::BulletText(T("el APK original + los archivos main.1501...obb y patch.15325...obb."));
         ImGui::Spacing();
-        ImGui::TextDisabled("Se extraera en: %s", U8(paths::DefaultGameDir()).c_str());
+        ImGui::TextDisabled(T("Se extraera en: %s"), U8(paths::DefaultGameDir()).c_str());
         ImGui::Spacing();
         if (platform::HasFileDialog()) {
-          if (ImGui::Button("Elegir APK... (Enter)", ImVec2(260, 0)) || std::exchange(enter_, false)) {
+          if (ImGui::Button(T("Elegir APK... (Enter)"), ImVec2(260, 0)) || std::exchange(enter_, false)) {
             const auto apk = PickApkDialog(win_);
             if (!apk.empty()) StartInstall(apk, o_.obbs);
           }
           ImGui::SameLine();
-          if (ImGui::Button("Salir", ImVec2(120, 0))) done_ = true;
+          if (ImGui::Button(T("Salir"), ImVec2(120, 0))) done_ = true;
         }
         PathField(w, !platform::HasFileDialog());
         break;
       case State::Installing: {
         const double tot = static_cast<double>(prog_.total.load()), dn = static_cast<double>(prog_.done.load());
         const float frac = tot > 0 ? static_cast<float>(std::min(1.0, dn / tot)) : 0.0f;
-        ImGui::Text("Instalando desde %s", U8(src_.apk.filename()).c_str());
+        ImGui::Text(T("Instalando desde %s"), U8(src_.apk.filename()).c_str());
         ImGui::Spacing();
         ImGui::ProgressBar(frac, ImVec2(w, 0), std::format("{:.0f} / {:.0f} MB", dn / 1048576.0, tot / 1048576.0).c_str());
-        ImGui::TextUnformatted(prog_.Stage().c_str());
+        ImGui::TextUnformatted(TrInstaller(prog_.Stage()).c_str());
         ImGui::Spacing();
-        if (ImGui::Button("Cancelar", ImVec2(160, 0))) prog_.cancel = true;
+        if (ImGui::Button(T("Cancelar"), ImVec2(160, 0))) prog_.cancel = true;
         break;
       }
       case State::Done:
-        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1), "Instalacion completada (%zu archivos).", res_.files.size());
-        ImGui::Text("libZombieWood.so: %s", res_.version_ok ? "version 1.5.3 verificada (SHA-256)" : "VERSION NO VERIFICADA");
-        for (const auto& wmsg : res_.warnings) ImGui::TextColored(ImVec4(1, 0.75f, 0.3f, 1), "Aviso: %s", wmsg.c_str());
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1), T("Instalacion completada (%zu archivos)."), res_.files.size());
+        ImGui::Text("libZombieWood.so: %s", res_.version_ok ? T("version 1.5.3 verificada (SHA-256)") : T("VERSION NO VERIFICADA"));
+        for (const auto& wmsg : res_.warnings) ImGui::TextColored(ImVec4(1, 0.75f, 0.3f, 1), T("Aviso: %s"), TrInstaller(wmsg).c_str());
         ImGui::Spacing();
-        ImGui::TextDisabled("Pulsa F1 durante el juego para abrir el menu (graficos, audio, controles, carpetas).");
+        ImGui::TextDisabled(T("Pulsa F1 durante el juego para abrir el menu (graficos, audio, controles, carpetas)."));
         ImGui::Spacing();
-        if (ImGui::Button("Jugar (Enter)", ImVec2(180, 0)) || std::exchange(enter_, false)) {
+        if (ImGui::Button(T("Jugar (Enter)"), ImVec2(180, 0)) || std::exchange(enter_, false)) {
           ok = true;
           done_ = true;
         }
         ImGui::SameLine();
-        if (ImGui::Button("Abrir carpeta de datos", ImVec2(260, 0))) paths::OpenFolder(paths::DefaultGameDir());
+        if (ImGui::Button(T("Abrir carpeta de datos"), ImVec2(260, 0))) paths::OpenFolder(paths::DefaultGameDir());
         break;
       case State::Error:
-        ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "No se pudo instalar:");
-        ImGui::TextUnformatted(res_.error.c_str());
+        ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), T("No se pudo instalar:"));
+        ImGui::TextUnformatted(TrInstaller(res_.error).c_str());
         ImGui::Spacing();
         if (platform::HasFileDialog()) {
-          if (ImGui::Button("Elegir otro APK...", ImVec2(240, 0))) {
+          if (ImGui::Button(T("Elegir otro APK..."), ImVec2(240, 0))) {
             const auto apk = PickApkDialog(win_);
             if (!apk.empty()) StartInstall(apk, {});
           }
           ImGui::SameLine();
         }
-        if (ImGui::Button("Ver logs", ImVec2(140, 0))) paths::OpenFolder(paths::LogsDir());
+        if (ImGui::Button(T("Ver logs"), ImVec2(140, 0))) paths::OpenFolder(paths::LogsDir());
         ImGui::SameLine();
-        if (ImGui::Button("Salir", ImVec2(120, 0))) done_ = true;
+        if (ImGui::Button(T("Salir"), ImVec2(120, 0))) done_ = true;
         PathField(w, false);
         break;
     }
@@ -305,12 +329,12 @@ class SetupUi {
 }  // namespace
 
 fs::path PickApkDialog(SDL_Window* owner) {
-  auto v = platform::OpenFileDialog(owner, "Elige el APK de Zombiewood (1.5.3)", "APK de Android", "apk", false);
+  auto v = platform::OpenFileDialog(owner, T("Elige el APK de Zombiewood (1.5.3)"), T("APK de Android"), "apk", false);
   return v.empty() ? fs::path() : v.front();
 }
 
 std::vector<fs::path> PickObbDialog(SDL_Window* owner) {
-  return platform::OpenFileDialog(owner, "Elige los OBB de Zombiewood (main y patch)", "OBB", "obb", true);
+  return platform::OpenFileDialog(owner, T("Elige los OBB de Zombiewood (main y patch)"), "OBB", "obb", true);
 }
 
 bool EnsureGameData(SDL_Window* win, Settings& s, const SetupOptions& o) {
