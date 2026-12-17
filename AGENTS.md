@@ -100,9 +100,8 @@ Follow [Publishing a release](docs/BUILD.md#publishing-a-release). In addition:
 
 ## Honest QA
 
-Record the date, system, what you did and the evidence. Anything not exercised is marked **NOT TESTED**, with no
-assumptions: compiling is not testing, simulated input is not a physical gamepad, WSL2 is not native Linux, and the
-FPS counter does not prove that the window shows an image.
+Record the date, system, what you did and the evidence. Mark anything not exercised **NOT TESTED**: compiling is not
+testing, simulated input is not a physical gamepad, WSL2 is not native Linux, and an FPS counter does not prove an image.
 
 ## Decisions already made
 
