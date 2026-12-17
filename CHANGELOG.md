@@ -11,7 +11,8 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- `AGENTS.md` (and `CLAUDE.md`, which points to it): guide for coding agents working on this repository.
 
 ## [0.3.0] — 2026-12-17
 
