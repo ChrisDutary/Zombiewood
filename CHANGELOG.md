@@ -3,15 +3,19 @@
 Every improvement and change to the port is documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 Each version is published as a release on [GitHub](https://github.com/ChrisDutary/Zombiewood/releases) with the tag
-`vX.Y.Z` and its packages: `Zombiewood-Windows-x64-X.Y.Z.zip` (`Zombiewood-Win64-X.Y.Z.zip` up to 0.2.2) and, from the
-first Linux release, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`.
+`vX.Y.Z` and its packages: `Zombiewood-Windows-x64-X.Y.Z.zip` (`Zombiewood-Win64-X.Y.Z.zip` up to 0.2.2) and, since
+0.3.0, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`.
 
 **Updating without losing your progress:** close the game and copy the contents of the new zip over your folder
 (replace files). The zip only contains the program; `saves/`, `data/` and `zombiewood.json` are never touched.
 
 ## [Unreleased]
 
-Planned as **0.3.0**: the usability improvements (Windows and Linux) and the first Linux version.
+Nothing yet.
+
+## [0.3.0] — 2026-12-17
+
+Usability improvements for Windows and Linux, and the first Linux version. Saves and settings from 0.2.x keep working.
 
 ### Added
 - **Menu in English and Spanish**: the F1 menu and the first-run wizard follow the system language by default;
@@ -56,6 +60,10 @@ Planned as **0.3.0**: the usability improvements (Windows and Linux) and the fir
 - Under WSL2 the window can be black with the default X11 backend (WSLg + Mesa): use `SDL_VIDEODRIVER=wayland`, which
   shows about 20 fps. Higher frame rates on screen have not been verified on Linux.
 - Tested only under WSL2 (Ubuntu 24.04); Steam Deck, native Mesa/NVIDIA drivers and physical gamepads are untested.
+
+### Known issues
+- A possible unexpected close on an i5-7300 laptop with Intel HD 620 graphics has not been investigated yet. If it
+  happens to you, please attach `logs/zombiewood.log` and the `logs/crash-*` file.
 
 ## [0.2.2] — 2026-11-15
 

@@ -24,6 +24,8 @@ libraries are always the system's.
 
 ## Downloads
 
+From the [Releases](https://github.com/ChrisDutary/Zombiewood/releases) page. 0.3.0 is the first version published for Linux.
+
 | Package | For | Data folder |
 |---|---|---|
 | `Zombiewood-Linux-x86_64-<version>.AppImage` | most users: one file, no installation | `~/.local/share/zombiewood` |
@@ -62,6 +64,11 @@ tar xzf Zombiewood-Linux-x86_64-<version>.tar.gz
 The folder contains the `zombiewood` binary, `lib/` (bundled SDL2 and dependencies), `gamecontrollerdb.txt`,
 `zombiewood.png`, `readme.txt`, `README.md`, `LINUX.md`, `LICENSE.txt` and `licenses/`. Extract it somewhere you can
 write to: `data/`, `saves/`, `logs/`… are created next to the binary.
+
+## Updating
+
+Close the game. AppImage: replace the old file with the new one. tar.gz: copy the contents of the new folder over yours.
+Neither package contains `data/`, `saves/` or `zombiewood.json`, so your progress and settings are kept.
 
 ## Where the data lives (`<home>`)
 
