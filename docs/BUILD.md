@@ -162,6 +162,7 @@ The `"input"` object (merged over the defaults; `x`,`y` normalized 0–1, `radiu
 `remap <target> [add]` + `ui key <key>` / `ui pad <button>` (a real SDL event sent to the menu); with `--control` the
 lines appended to the file are executed as they arrive), `--load-only <so>` (load diagnostics with the real HLE) and
 `--smoke-test[=N]` (T2's window + ImGui test, no game). Environment: `ZW_TRACE_INPUT=1`, `ZW_AUDIO_DUMP=<pcm>`,
+`ZW_SETUP_SHOT=<prefix>` (saves `<prefix>_{welcome,installing,done,error}.png` from the first-run wizard),
 `ZW_LOG_NODEDUP=1`, `ANGLE_DEFAULT_PLATFORM` (overrides `backend`) and those in CONTRACTS §8.
 
 - The post-build step copies `libEGL.dll`, `libGLESv2.dll` (ANGLE) and `z.dll` next to the exe. The context is
@@ -210,7 +211,8 @@ Run it from the build tree with `$HOME/zw/build/linux-release/src/frontend/zombi
 [`LINUX.md`](LINUX.md#where-the-data-lives-home) for how `<home>` is chosen (AppImage → `~/.local/share/zombiewood`).
 
 Under **WSL2** the default renderer is llvmpipe (software, ~12 fps). Use the GPU with
-`GALLIUM_DRIVER=d3d12 ./zombiewood` (60 fps on the development machine; X11 is the default and the smoothest there).
+`GALLIUM_DRIVER=d3d12 ./zombiewood`. If the window is black, add `SDL_VIDEODRIVER=wayland` (~20 fps; see
+[`LINUX.md`](LINUX.md#troubleshooting)).
 
 ### Optional icon and cursor
 

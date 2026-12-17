@@ -33,6 +33,7 @@ first Linux release, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`.
 
 ### Known limits (Linux)
 - Videos (logo, intro, "movie complete") are not played yet: they are skipped.
+- Under WSL2 the window can be black with the default X11 backend (WSLg + Mesa): use `SDL_VIDEODRIVER=wayland`.
 - Tested only under WSL2 (Ubuntu 24.04); Steam Deck, native Mesa/NVIDIA drivers and physical gamepads are untested.
 
 ## [0.2.2] — 2026-11-15

@@ -4,9 +4,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "backends/imgui_impl_opengl3.h"
 #include "backends/imgui_impl_sdl2.h"
@@ -14,6 +17,7 @@
 #include "core/log.h"
 #include "core/paths.h"
 #include "frontend/platform.h"
+#include "frontend/png.h"
 #include "frontend/settings.h"
 #include "imgui.h"
 #include "installer/installer.h"
@@ -57,6 +61,7 @@ class SetupUi {
       if (state_ == State::Installing && prog_.finished) {
         worker_.join();
         state_ = res_.ok ? State::Done : State::Error;
+        path_focused_ = false;
         if (res_.ok) OnInstalled();
         if (quit_) break;
         // --install sin avisos: continuar directamente.
@@ -119,6 +124,7 @@ class SetupUi {
     res_ = {};
     res_.error = std::move(msg);
     state_ = State::Error;
+    path_focused_ = false;  // Enter desactiva el campo de texto: devolverle el foco para corregir la ruta sin clic
     log::Error("setup: {}", res_.error);
   }
 
@@ -257,7 +263,27 @@ class SetupUi {
     glClearColor(0.06f, 0.07f, 0.06f, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    CaptureForQa(dw, dh);
     SDL_GL_SwapWindow(win_);
+  }
+
+  // QA: ZW_SETUP_SHOT=<prefijo> guarda una captura real del framebuffer del asistente (glReadPixels, antes del swap)
+  // en <prefijo>_<estado>.png, 20 frames despues de entrar en cada estado. El asistente corre antes que el juego,
+  // asi que los comandos de --script (wshot) no lo alcanzan.
+  void CaptureForQa(int dw, int dh) {
+    static const char* prefix = std::getenv("ZW_SETUP_SHOT");
+    if (!prefix || !*prefix) return;
+    if (state_ != shot_state_) {
+      shot_state_ = state_;
+      shot_frames_ = 0;
+    }
+    if (++shot_frames_ != 20) return;
+    static const char* const kNames[] = {"welcome", "installing", "done", "error"};
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(dw) * dh * 4);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, dw, dh, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    const fs::path file = PathFromUtf8(std::string(prefix) + "_" + kNames[static_cast<int>(state_)] + ".png", fs::current_path());
+    if (WritePngRgba(file, px.data(), dw, dh, true)) log::Info("setup: captura {}", U8(file));
   }
 
   SDL_Window* win_;
@@ -265,6 +291,8 @@ class SetupUi {
   const SetupOptions& o_;
   ImGuiContext* ctx_ = nullptr;
   State state_ = State::Welcome;
+  State shot_state_ = State::Error;  // != Welcome: la primera captura es la de bienvenida
+  int shot_frames_ = 0;
   installer::Progress prog_;
   installer::Source src_;
   installer::Result res_;

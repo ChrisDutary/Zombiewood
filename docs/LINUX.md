@@ -100,7 +100,8 @@ which only works by accident on Windows and Android's FAT SD cards), so you can 
 |---|---|
 | `GLIBC_2.38 not found` | Your distribution is too old for the release binaries; build from source ([`BUILD.md`](BUILD.md)). |
 | `dlopen(): error loading libfuse.so.2` | Install FUSE 2 or run with `--appimage-extract-and-run`. |
-| Very low FPS, `GL_RENDERER : llvmpipe` in the log | Software rendering: install/enable your GPU's Mesa or vendor driver. Under **WSL2** run with `GALLIUM_DRIVER=d3d12` (WSLg picks llvmpipe by default) and keep SDL's default X11 backend: the `Failed to attach to x11 shm` messages on stderr are harmless, while WSLg's Wayland backend was seen presenting at only ~20 fps. |
+| Very low FPS, `GL_RENDERER : llvmpipe` in the log | Software rendering: install/enable your GPU's Mesa or vendor driver. Under **WSL2** run with `GALLIUM_DRIVER=d3d12` (WSLg picks llvmpipe by default). |
+| **WSL2: the window is black** (`Failed to attach to x11 shm` on stderr) | WSLg + Mesa problem that affects any EGL program on X11 (`es2gears_x11` too). Run with `SDL_VIDEODRIVER=wayland`: the image is correct, at about 20 fps. |
 | No window / `Could not initialize EGL` | Check that `libEGL.so.1` and `libGLESv2.so.2` exist (`libegl1`, `libgles2` on Debian/Ubuntu; `mesa-libEGL`, `mesa-libGLES` on Fedora). Try the other display server: `SDL_VIDEODRIVER=x11` or `wayland`. |
 | No sound | `SDL_AUDIODRIVER=pulseaudio` (or `pipewire`, `alsa`); check that another app can play audio. |
 | The file dialog does not open | Install `zenity` or `kdialog`, paste the path in the text field, or use `--install=<apk>`. |
