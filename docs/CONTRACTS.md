@@ -497,15 +497,16 @@ int n = t.write(const void* pcm, int bytes);  // bytes accepted; -1 if released
 int s = t.play_state();                        // kStateStopped=1, kStatePaused=2, kStatePlaying=3
 ```
 
-- `write` copies into a queue and **blocks** while more than ~100 ms is queued and the track is `PLAYING` (and not globally
-  paused). Paused/stopped/released **never** blocks (accepts up to ~200 ms and returns what it accepted). `release()`
-  unblocks a writer.
+- `write` copies into a queue and **blocks** while the queue is full (`latency_ms()`: **150 ms** by default, see below; it was
+  ~100 ms before 0.2.2) and the track is `PLAYING` (and not globally paused). Paused/stopped/released **never** blocks
+  (accepts up to twice that, or the track's `bufferBytes` if larger, and returns what it accepted). `release()` unblocks a
+  writer.
 - SDL opens one device per track (in the track's native format; SDL converts rate/channels/bits). If there is no device,
   a thread consumes in real time (the game never blocks). An *underrun* outputs silence.
 - Global control (T9's menu, `nativeVoxMute`, minimizing): `audio::set_master_volume(0..1)`, `set_muted(bool)`,
   `set_global_paused(bool)` (pauses/resumes every track without changing its `play_state`). Applied in the callback, so it
   also affects data already queued.
-- (0.2.2) `audio::set_latency_ms(ms)` (before tracks are created; the frontend maps `audio_latency` to 80/150/250 ms) sets the
+- (0.2.2) `audio::set_latency_ms(ms)` (before tracks are created; default 150, clamped to 40–500; the frontend maps `audio_latency` to 80/150/250 ms) sets the
   queue size; the device block is 1024 frames below 120 ms, 2048 otherwise. After a dropout the track re-primes (outputs
   silence until half the queue is filled, or until the writer has been idle for 60 ms). `audio::underrun_count()` counts dropouts.
 - Tests/CI: `audio::set_driver("dummy")` before creating the first track; `audio::set_tap(fn)` observes what goes to the device.

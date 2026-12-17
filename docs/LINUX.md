@@ -140,6 +140,19 @@ Environment variables: `ZOMBIEWOOD_HOME`, the SDL ones (`SDL_VIDEODRIVER`, `SDL_
 | Icon and cursor | `.rc` resources | data generated at build time by `tools/embed/zw_embed.cpp` from the same optional files |
 | `<home>` | folder of the exe | folder of the binary, or XDG data dir (AppImage / read-only folder) |
 
-Platform code is isolated in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux}.cpp`,
-`src/frontend/video_linux.cpp` and `#ifdef _WIN32` blocks in `src/cpu/{guest_memory,cpu}.cpp` and
-`src/hle/libc/{vfs,zip}.cpp`.
+Most platform code is isolated in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux}.cpp`
+(interface in `src/frontend/platform.h`) and `src/frontend/video.cpp` (Windows) / `video_linux.cpp`. The remaining
+`#ifdef _WIN32` blocks are in:
+
+| File | Why |
+|---|---|
+| `src/core/log.cpp` | UTF-8 console output |
+| `src/cpu/guest_memory.cpp`, `src/cpu/cpu.cpp` | guest memory, host fault logging |
+| `src/hle/libc/vfs.cpp`, `src/hle/libc/zip.cpp` | host files, case-insensitive lookup |
+| `src/frontend/i18n.cpp` | system language |
+| `src/frontend/settings.cpp` | `backend` is ignored on Linux |
+| `src/frontend/platform.h` | `kHasGraphicsBackends` (shows or hides the *Backend* option) |
+| `tests/installer/test_installer.cpp` | test only |
+
+`git grep -n _WIN32` gives the current list. In CMake, the differences are in `CMakeLists.txt`, `cmake/ZwDependencies.cmake`,
+`src/` and the presets.

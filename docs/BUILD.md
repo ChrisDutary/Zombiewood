@@ -10,8 +10,9 @@ Windows x64 is described first; the Linux x86_64 build has [its own section](#li
 - Windows 10/11 x64.
 - **Visual Studio 2022 Build Tools** with the "Desktop development with C++" workload (MSVC x64, CMake, Ninja).
 - **git**.
-- **vcpkg** cloned at `C:\Users\chdut\Tools\vcpkg` with `bootstrap-vcpkg.bat` already run
-  (if yours lives elsewhere, change `VCPKG_ROOT` and `toolchainFile` in `CMakePresets.json`).
+- **vcpkg** cloned anywhere, with `bootstrap-vcpkg.bat` already run, and the environment variable **`VCPKG_ROOT`** set to
+  that folder. Set it *after* loading the MSVC environment, which replaces it with Visual Studio's own copy of vcpkg
+  (not tested with this project).
 - Internet access on the first configure (vcpkg and FetchContent download sources).
 
 Dependencies (all pinned):
@@ -31,13 +32,40 @@ or `call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxi
 and add the `cmake`/`ninja` from `Common7\IDE\CommonExtensions\Microsoft\CMake` to `PATH`), at the repository root:
 
 ```bat
+set VCPKG_ROOT=C:\path\to\vcpkg
 cmake --preset win-debug
 cmake --build --preset win-debug
 ctest --preset win-debug
 ```
 
-`win-release` works the same way. The build directory lives **outside the repo**:
-`C:\Users\chdut\ZombiewoodDev\build\<preset>` (the repo lives in OneDrive).
+`win-release` works the same way. The build directory lives **outside the repo**, next to it:
+`..\zombiewood-build\<preset>`. If that place is synchronized (OneDrive, Dropbox…), choose another one as shown below.
+
+#### Your own paths: `CMakeUserPresets.json`
+
+To keep your paths without setting variables each time, create `CMakeUserPresets.json` at the repository root (ignored by
+git; CMake reads it automatically). Its presets need names of their own:
+
+```json
+{
+  "version": 6,
+  "configurePresets": [{
+    "name": "win-release-local",
+    "inherits": "win-release",
+    "binaryDir": "D:/build/zombiewood/win-release",
+    "environment": { "VCPKG_ROOT": "D:/vcpkg" }
+  }],
+  "buildPresets": [{ "name": "win-release-local", "configurePreset": "win-release-local" }],
+  "testPresets": [{
+    "name": "win-release-local", "configurePreset": "win-release-local",
+    "environment": { "ZW_GAMEDATA": "D:/zombiewood-gamedata" },
+    "output": { "outputOnFailure": true }
+  }]
+}
+```
+
+Then use `win-release-local` instead of `win-release` in the three commands. `ZW_GAMEDATA` is optional: a folder with your
+own `obb/` (the installed `data/` works), which makes the `hle_libc` test also check the real OBBs; without it that part is skipped.
 
 The first configure takes a while (vcpkg builds ANGLE and SDL2 from source; ~10–20 min). Later ones are fast.
 
@@ -48,7 +76,7 @@ provide the original game themselves (it is never in the repo). `<home>` is `ZOM
 exe's folder.
 
 ```bat
-C:\Users\chdut\ZombiewoodDev\build\win-release\src\frontend\zombiewood.exe
+..\zombiewood-build\win-release\src\frontend\zombiewood.exe
 ```
 
 ### First run (installer, T9)
@@ -250,9 +278,10 @@ Output (by default in `$HOME/zw/dist/`): `Zombiewood-Linux-x86_64-<version>.AppI
 
 ### Platform differences in the code
 
-See the table at the end of [`LINUX.md`](LINUX.md#how-the-linux-port-differs-internally). In short: platform code lives
-in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux}.cpp`, `src/frontend/video_linux.cpp`
-and a few `#ifdef _WIN32` blocks (`cpu/guest_memory.cpp`, `cpu/cpu.cpp`, `hle/libc/vfs.cpp`, `hle/libc/zip.cpp`). CMake
+See the tables at the end of [`LINUX.md`](LINUX.md#how-the-linux-port-differs-internally). In short: most platform code lives
+in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux}.cpp` (interface in `platform.h`) and
+`src/frontend/video.cpp` / `video_linux.cpp`, plus `#ifdef _WIN32` blocks in `core/log.cpp`, `cpu/guest_memory.cpp`,
+`cpu/cpu.cpp`, `hle/libc/vfs.cpp`, `hle/libc/zip.cpp`, `frontend/i18n.cpp`, `frontend/settings.cpp` and `frontend/platform.h`. CMake
 exposes GLES as the `zw_gles`/`zw_egl` targets (ANGLE on Windows, system libraries on Linux).
 
 ## Packaging the release (T10)
@@ -262,17 +291,26 @@ pwsh tools\package.ps1 -Clean        # configures (win-release preset), builds, 
 pwsh tools\package.ps1 -SkipBuild    # only repackages what is already in the build directory
 ```
 
-Output (by default in `C:\Users\chdut\ZombiewoodDev\dist\`): a `Zombiewood-Win64\` folder with `zombiewood.exe`,
+It loads the MSVC environment itself and needs `VCPKG_ROOT`, or `-Preset` with a preset from your `CMakeUserPresets.json`.
+
+Output (by default in `..\zombiewood-build\dist\`, next to the repository): a `Zombiewood-Win64\` folder with `zombiewood.exe`,
 `SDL2.dll`, `libEGL.dll`, `libGLESv2.dll`, `z.dll`, the Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`,
 `vcruntime140_1.dll`), `gamecontrollerdb.txt` (Windows entries only, `tools/package/`), `readme.txt`
 (`tools/package/readme.txt`), `README.md`, `LICENSE.txt` and `licenses/`; plus `Zombiewood-Windows-x64-<version>.zip`
 (+ `.sha256`). The script fails if the package contains `*.apk/.obb/.so/.mp4/.bar/.dex`, and it refuses to wipe the
-staging folder if it contains `data/`, `saves/` or `zombiewood.json`. Parameters: `-DistDir`, `-BuildDir`, `-Clean`,
-`-SkipBuild`, `-SkipTests`. `-Clean` does a true from-scratch build (vcpkg + FetchContent clones: ~15-20 min, needs a
+staging folder if it contains `data/`, `saves/` or `zombiewood.json`. Parameters: `-DistDir`, `-BuildDir` (default
+`..\zombiewood-build\win-release`, also with `-Preset`), `-Preset`, `-Clean`, `-SkipBuild`, `-SkipTests`. `-Clean` does a true from-scratch build (vcpkg + FetchContent clones: ~15-20 min, needs a
 network).
 
-QA with real Windows input lives in `tools/qa/` (`qa_phase1…5`) and its results in [`QA.md`](QA.md).
-When opened with a double click, the exe detaches its console (no black window); from a terminal it keeps it.
+The binaries do not contain the paths of the machine that builds them: `CMakeLists.txt` trims `__FILE__`, and the vcpkg
+triplet in `cmake/triplets/` does the same for SDL2, ANGLE and zlib, and keeps only the file name of their PDBs.
+
+QA with real Windows input lives in `tools/qa/` (`qa_phase1…5`) and its results in [`QA.md`](QA.md). Every phase needs `-Qa
+<folder>`; phase 1 also needs `-Zip` and `-Apk`, and it **deletes the `-Qa` folder** first (only if it is empty or phase 1
+created it).
+
+Since 0.2.2 the exe is a windowed app: Windows never creates a console for it. When started from a terminal it attaches to
+that console, so the output of `--install`, `--load-only`, etc. still shows there.
 
 ## Publishing a release
 

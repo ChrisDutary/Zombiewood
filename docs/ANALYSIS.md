@@ -698,4 +698,4 @@ Other C exports useful to the host: `VoxSetAndroidAPILevel(int)`, `VoxSetJavaVM`
 | `obb_inspect.py <obb> [--list] [--nested-list N]` | the structure of an OBB and its nested `.bar` files |
 | `ghidra/DecompileList.java` | a headless script: decompiles a list of functions without full auto-analysis |
 
-Large outputs (Ghidra projects, `scan_all.txt`, JADX) live in `C:\Users\chdut\ZombiewoodDev\analysis\`, outside the repo.
+Large outputs (Ghidra projects, `scan_all.txt`, JADX) live in `<dev>\analysis\`, outside the repo.

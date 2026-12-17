@@ -9,14 +9,20 @@ sustituye Android por Windows: libc/pthread de bionic, OpenGL ES 2 (ANGLE sobre 
 runtime con el OpenGL ES del sistema (Mesa) en lugar de ANGLE y, por ahora, sin vídeos; ver [`docs/LINUX.md`](docs/LINUX.md).
 
 > ## ⚠️ No incluye el juego
-> Este repositorio y el paquete de descarga **no contienen ningún dato de Zombiewood** (ni código, ni gráficos, ni sonido,
-> ni vídeos). Cada usuario debe aportar **su propia copia legítima** del juego; el instalador integrado extrae lo necesario
-> de tu APK. Los archivos del juego (`*.apk`, `*.obb`, `*.so`, `data/`) están excluidos en `.gitignore` y el script de
-> empaquetado se niega a generar un zip que los contenga.
+> Este repositorio y los paquetes de descarga **no contienen datos del juego Zombiewood** (ni código, ni niveles, ni
+> sonidos, ni vídeos, ni otros archivos del APK). La única excepción a "nada del juego" es el icono del programa: los
+> ejecutables publicados llevan incrustado un **icono derivado del arte del juego**, y también un **cursor de ratón
+> hecho por un tercero**. Ninguna de las dos imágenes está en este repositorio (ver [más
+> abajo](#icono-de-la-aplicación-opcional)). Cada usuario debe aportar **su propia copia legítima** del juego; el
+> instalador integrado extrae lo necesario de tu APK. Los archivos del juego (`*.apk`, `*.obb`, `*.so`, `data/`) están
+> excluidos en `.gitignore` y el script de empaquetado se niega a generar un zip que los contenga.
 
-Estado: jugable, a 60 fps en Windows (tutorial, menú de películas y la escena 1 "Body Count" completa, con guardado y carga; ver [`docs/QA.md`](docs/QA.md) para lo
-probado y lo no probado: mando físico y escenas 2+ sin probar). En Linux solo se ha ejecutado bajo WSL2, donde se vieron
-unos 20 fps en pantalla; un escritorio Linux nativo está sin probar. Sin conexión: los servidores de Gameloft ya no existen, así que tienda online, TapJoy, etc. no funcionan.
+Estado: jugable, a 60 fps en Windows (tutorial, menú de películas y la escena 1 "Body Count" completa, con guardado y
+carga; ver [`docs/QA.md`](docs/QA.md) para lo probado y lo no probado). Con la 0.3.0 se entró en la escena 4 y se jugó
+un momento, sin completarla; más allá de la primera, no hay registro de ninguna escena probada entera. Un mando físico
+(DualSense por USB) funcionó en Windows con la 0.2.2; ninguno se ha probado con la 0.3.0 ni en Linux. En Linux solo se
+ha ejecutado bajo WSL2, donde se vieron unos 20 fps en pantalla; un escritorio Linux nativo está sin probar. Sin
+conexión: los servidores de Gameloft ya no existen, así que tienda online, TapJoy, etc. no funcionan.
 
 > Desde la 0.3.0 el menú del port (F1) y el asistente están en **español e inglés** y siguen el idioma del sistema (se
 > cambia en *Gráficos → Idioma del menú*).
@@ -83,8 +89,9 @@ instalados, escribe o pega la ruta del APK en el campo de texto) y luego **Jugar
   (`$XDG_DATA_HOME/zombiewood`); el tar.gz los deja junto al binario. `ZOMBIEWOOD_HOME` tiene prioridad sobre ambos.
 - **Requisitos:** glibc 2.38 o superior (Ubuntu 24.04, Fedora 39, Debian 13…), X11 o Wayland, OpenGL ES 3.0 (Mesa o el
   driver del fabricante). SDL2 va incluido; las bibliotecas OpenGL ES/EGL son las del sistema.
-- **Límites conocidos:** los vídeos (logo, intro, "movie complete") se saltan por ahora; no hay opción *Backend*
-  (es solo de Windows); probado solo bajo WSL2 (allí, unos 20 fps en pantalla); Steam Deck sin probar. Las partidas son compatibles con la versión de Windows (copia `saves/`).
+- **Límites conocidos:** los vídeos (logo, intro, "movie complete") se saltan por ahora; no hay opción *Backend* (es
+  solo de Windows); probado solo bajo WSL2 (allí, unos 20 fps en pantalla); mandos físicos y Steam Deck sin probar. Las
+  partidas son compatibles con la versión de Windows (copia `saves/`).
 
 Guía completa, solución de problemas (FUSE, renderizado por software, WSL2) y detalles (en inglés):
 [`docs/LINUX.md`](docs/LINUX.md).
@@ -169,9 +176,10 @@ En PCs de la universidad o del trabajo no te saltes las políticas del administr
 
 ## Probarlo en tu PC y reportar resultados
 
-Hasta ahora solo se ha probado en una PC (Windows 11, NVIDIA RTX 3060; la versión de Linux en esa misma PC, bajo WSL2).
-Se conoce un posible cierre inesperado en una laptop i5-7300 con gráficos Intel HD 620, aún sin investigar. Si lo pruebas en otra, abre un *issue* en el
-repositorio (o escribe al autor) con:
+Todas las pruebas de [`docs/QA.md`](docs/QA.md) se hicieron en una sola PC (Windows 11, NVIDIA RTX 3060; la versión de
+Linux en esa misma PC, bajo WSL2). El único reporte de otra es un posible cierre inesperado en una laptop i5-7300 con
+gráficos Intel HD 620, aún sin investigar. Si lo pruebas en la tuya, repórtalo abriendo un
+[*issue*](https://github.com/ChrisDutary/Zombiewood/issues) en el repositorio con:
 
 1. Sistema (versión/edición de Windows, o distribución y escritorio de Linux), CPU y GPU (Windows: `dxdiag` → pestaña
    Pantalla; Linux: la línea `GL_RENDERER` del log).
@@ -187,19 +195,23 @@ Ver [`docs/BUILD.md`](docs/BUILD.md) (Windows: VS 2022 Build Tools + vcpkg + pre
 paquetes de la distribución + preset `linux-release`). Para generar los paquetes:
 
 ```powershell
-pwsh tools\package.ps1 -Clean      # configura, compila, prueba y crea dist\Zombiewood-Windows-x64-<versión>.zip
+pwsh tools\package.ps1 -Clean      # configura, compila, prueba y crea Zombiewood-Windows-x64-<versión>.zip (+ .sha256)
 ```
 
 ```sh
 tools/package-linux.sh --clean     # lo mismo en Linux: Zombiewood-Linux-x86_64-<versión>.AppImage y .tar.gz (+ .sha256)
 ```
 
+Por defecto, el zip de Windows se escribe en `..\zombiewood-build\dist\` (junto a la carpeta del repositorio, no dentro) y
+los paquetes de Linux en `~/zw/dist/`; se cambia con `-DistDir` / `--dist-dir`.
+
 Documentación técnica: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ANALYSIS.md`](docs/ANALYSIS.md) (análisis del APK),
 [`docs/CONTRACTS.md`](docs/CONTRACTS.md) (interfaces entre módulos), [`docs/QA.md`](docs/QA.md).
 
 ### Icono de la aplicación (opcional)
 
-El icono no se versiona (es arte del juego). Para incrustarlo en `zombiewood.exe`, genera el `.ico` desde tu imagen antes de compilar:
+El icono no se versiona (deriva del arte del juego), pero los paquetes publicados lo llevan incrustado. Para incrustar
+uno en `zombiewood.exe`, genera el `.ico` desde tu imagen antes de compilar:
 
 ```powershell
 pwsh tools/make_icon.ps1 -Source C:\ruta\a\tu\icono.jpg   # escribe resources/zombiewood.ico
@@ -211,8 +223,9 @@ Windows o con `pwsh`.
 
 ### Cursor del juego (opcional)
 
-Igual que el icono, el cursor no se versiona. Para incrustarlo, genera el recurso desde un PNG con transparencia (usa la
-figura de la mitad izquierda de la imagen; `-Whole` para usar la imagen entera):
+Igual que el icono, el cursor (arte de terceros) no se versiona, pero los paquetes publicados lo llevan incrustado. Para
+incrustar uno, genera el recurso desde un PNG con transparencia (usa la figura de la mitad izquierda de la imagen;
+`-Whole` para usar la imagen entera):
 
 ```powershell
 pwsh tools/make_cursor.ps1 -Source C:\ruta\a\cursor.png   # escribe resources/zombiewood_cursor.bin
@@ -242,18 +255,20 @@ El código propio de este repositorio es el runtime (cargador, HLE, frontend). U
 | [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) | genera el AppImage (herramienta de empaquetado, no se distribuye) | MIT |
 
 Los textos de licencia completos viajan en `licenses/` dentro de cada paquete (los de Linux incluyen también las de las dependencias de SDL2 empaquetadas). *Zombiewood* es propiedad de sus respectivos titulares
-(Gameloft / TechJ5 Games); este proyecto no está afiliado a ellos, no redistribuye su contenido y requiere una copia legítima.
+(Gameloft / TechJ5 Games); este proyecto no está afiliado a ellos, no redistribuye el código ni los datos del juego y requiere una copia legítima.
 
 ## Legal
 
 - **Licencia del proyecto:** el código y la documentación propios de este repositorio (runtime, herramientas y docs) se
   publican bajo la [licencia MIT](LICENSE) — © 2026 ChrisDutary. Puedes usarlos, modificarlos y redistribuirlos
   manteniendo el aviso de copyright; se entregan "tal cual", **sin garantía de ningún tipo**.
-- **El juego no es parte del proyecto:** *Zombiewood*, su nombre, logotipos, gráficos, sonidos, vídeos, código y datos son
-  propiedad de Gameloft y de sus respectivos titulares. Este repositorio y sus descargas **no incluyen** ningún contenido
-  del juego; cada usuario debe aportar su propia copia legítima. La licencia MIT **no** se aplica a ese contenido.
+- **El juego no es parte del proyecto:** *Zombiewood*, su nombre, logotipos, gráficos, sonidos, vídeos, código y datos
+  son propiedad de Gameloft y de sus respectivos titulares. Este repositorio y sus descargas **no incluyen** el código
+  ni los datos del juego (los ejecutables publicados sí llevan un icono derivado de su arte, ver abajo); cada usuario
+  debe aportar su propia copia legítima. La licencia MIT **no** se aplica a ese contenido.
 - **Sin afiliación:** este es un proyecto independiente y sin ánimo de lucro, sin relación con Gameloft ni respaldado por
   ella. Todas las marcas pertenecen a sus dueños.
-- **Arte de terceros:** el icono y el cursor que puede incrustar el ejecutable pertenecen a sus autores y no están cubiertos
-  por la licencia MIT. Las bibliotecas usadas mantienen sus propias licencias (ver la tabla anterior y `licenses/`).
+- **Arte de terceros:** el icono (derivado del arte del juego) y el cursor incrustados en los ejecutables publicados
+  pertenecen a sus autores y no están cubiertos por la licencia MIT; este repositorio no los incluye. Las bibliotecas
+  usadas mantienen sus propias licencias (ver la tabla anterior y `licenses/`).
 - Si eres titular de algún derecho y quieres que se retire algo, abre un *issue* en el repositorio y se atenderá.

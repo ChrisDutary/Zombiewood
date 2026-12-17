@@ -4,8 +4,16 @@ Native Windows x64 port of *Zombiewood* (Gameloft, Android 1.5.3, `com.gameloft.
 of Ship of Harkinian: this repo contains **only the runtime**; every user provides their own copy (APK + OBB). Game
 files are never committed (see `.gitignore`).
 
-> Historical document: this is the plan the port was built with (November 2026). Paths under `C:\Users\…` refer to the
-> original development machine.
+> Historical document: this is the plan the port was built with (November 2026), kept for the reasoning behind it. Two
+> things in it are no longer true:
+>
+> - **Workflow:** the rules at the end (everyone working on `main`, no push) applied only to that first build. Today every
+>   change goes through a branch and a pull request; see [`AGENTS.md`](../AGENTS.md#workflow).
+> - **Audio:** the plan assumed OpenSL ES. The analysis (T1) found that the game plays through `android.media.AudioTrack`
+>   over JNI, so that is what `hle/audio` implements on SDL2; OpenSL ES is only a stub that reports "unsupported" (see
+>   [`CONTRACTS.md`](CONTRACTS.md)).
+>
+> `<dev>`, `<tools>`, `<apk-dir>` and `<repo>` (also in `docs/tasks/`) stand for folders of the original development machine.
 
 ## Technique: so-loader + JIT ARM32 CPU
 
@@ -14,7 +22,7 @@ files are never committed (see `.gitignore`).
 | Imported lib | Approx. count | Replacement |
 |---|---|---|
 | libGLESv2 | 99 | ANGLE (GLES2 on D3D11), guest→host pointer translation |
-| libOpenSLES | 4 (engine + bufferqueue + play) | SDL2 audio |
+| libOpenSLES | 4 (engine + bufferqueue + play) | SDL2 audio (historical, see the note above) |
 | libc / libm / libdl / pthread (bionic) | ~240 | `hle/libc` with the 32-bit bionic ABI |
 | libstdc++ (Android's minimal one) | — | `hle/libc` (operator new/delete, __cxa_*) |
 | liblog | 2 | log to file/console |
@@ -35,7 +43,7 @@ Data: OBB `main.1501…obb` (276 MB, `.bar`) + `patch.15325…obb`, paths `/sdca
     cpu/       dynarmic A32, guest memory, host<->guest bridge, threads (T3)
     hle/libc/  bionic libc/libm/pthread/libstdc++ (T4)
     hle/gles/  GLES2 -> ANGLE (T5)
-    hle/audio/ OpenSL ES -> SDL2 (T6)
+    hle/audio/ OpenSL ES -> SDL2 (T6; in the end AudioTrack -> SDL2)
     jni/       fake JNIEnv/JavaVM + emulated Java classes (T7)
     frontend/  main, SDL2 window, input, ImGui (T2/T8/T9)
     installer/ extraction of the user's APK/OBB (T9)
@@ -43,13 +51,13 @@ Data: OBB `main.1501…obb` (276 MB, `.bar`) + `patch.15325…obb`, paths `/sdca
   tools/       analysis/inspection scripts
 ```
 
-## Development environment (outside the repo, which lives in OneDrive)
+## Development environment (outside the repo)
 
-- Test data: `C:\Users\chdut\ZombiewoodDev\gamedata\` (`lib/libZombieWood.so`, `obb/*.obb`, `classes.dex`, `AndroidManifest.xml`)
-- Full APK: `C:\Users\chdut\OneDrive\Escritorio\techj5gameszombiew153.apk` (read-only)
-- Build: `C:\Users\chdut\ZombiewoodDev\build\` (`cmake --preset` must point there)
-- Analysis: `C:\Users\chdut\ZombiewoodDev\analysis\`
-- Tools: `C:\Users\chdut\Tools\` (vcpkg, jdk-21, ghidra_12.1.4_PUBLIC, android\apktool.bat, jadx-headless-mcp); REA CLI `rea`
+- Test data: `<dev>\gamedata\` (`lib/libZombieWood.so`, `obb/*.obb`, `classes.dex`, `AndroidManifest.xml`)
+- Full APK: `<apk-dir>\techj5gameszombiew153.apk` (read-only)
+- Build: `<dev>\build\` (`cmake --preset` must point there)
+- Analysis: `<dev>\analysis\`
+- Tools: `<tools>\` (vcpkg, jdk-21, ghidra_12.1.4_PUBLIC, android\apktool.bat, jadx-headless-mcp); REA CLI `rea`
 
 ## Tasks (DAG)
 
@@ -60,13 +68,13 @@ Data: OBB `main.1501…obb` (276 MB, `.bar`) + `patch.15325…obb`, paths `/sdca
 | T3 | ELF loader + dynarmic CPU + import thunks + bridge + threads | T1, T2 | Fable |
 | T4 | libc/libm/pthread/libstdc++ HLE | T3 | Opus |
 | T5 | GLES2 → ANGLE HLE | T3 | Opus |
-| T6 | OpenSL ES → SDL2 HLE | T3 | Sonnet |
+| T6 | OpenSL ES → SDL2 HLE (done as AudioTrack → SDL2) | T3 | Sonnet |
 | T7 | Fake JNI/Java | T1, T3 | Opus |
 | T8 | Integration and game loop, input; play from menu → match | T4–T7 | Fable |
 | T9 | Data installer, config, saves, ImGui menu | T8 | Sonnet |
 | T10 | Win64 packaging, README, QA | T9 | Sonnet |
 
-## Rules for all workers
+## Rules for all workers (historical)
 
 1. `main` branch, shared worktree: edit **only** your task's folders (+ your section in the docs). If you need to touch
    another one, ask the coordinator with `ask`.

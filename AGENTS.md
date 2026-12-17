@@ -1,7 +1,7 @@
 # Guide for coding agents
 
 Zombiewood is a native PC runtime (Windows x64, Linux x86_64) for an Android game. **This repository is only the
-runtime**: every user brings their own APK, and nothing from the game is ever stored or published here.
+runtime**: every user brings their own APK, and no game code or data is ever stored or published here.
 
 This file holds the rules and the map. Details live in the linked documents; if they disagree with the code, the code
 wins and the document needs a fix.
@@ -47,8 +47,9 @@ window, the GL context, input (keyboard, mouse and gamepad become virtual touche
 | Package | `pwsh tools\package.ps1 -Clean` | `tools/package-linux.sh --clean` |
 
 Setup is in [BUILD.md](docs/BUILD.md#requirements) (Windows) and [its Linux section](docs/BUILD.md#linux-x86_64). The
-`win-*` presets and the defaults in `tools/package.ps1` and `tools/qa/` contain the original development machine's
-paths: adapt them locally or pass parameters, and do not commit your own. Build outside the repository.
+`win-*` presets and `tools/package.ps1` need `VCPKG_ROOT` and build in `../zombiewood-build/`, next to the repository.
+Put your own paths in `CMakeUserPresets.json` (ignored by git, see
+[BUILD.md](docs/BUILD.md#your-own-paths-cmakeuserpresetsjson)), never in versioned files. Build outside the repository.
 
 ## Workflow
 
@@ -96,7 +97,7 @@ Follow [Publishing a release](docs/BUILD.md#publishing-a-release). In addition:
   `#ifdef _WIN32` blocks, and keep both systems building.
 - **Saves stay compatible** across versions and between Windows and Linux. Keep unknown keys in `zombiewood.json`.
 - **Test with copies of saves**, never the originals: point `ZOMBIEWOOD_HOME` at a scratch folder. The `tools/qa/`
-  scripts ignore that variable and use `-Qa`; phase 1 **deletes** that folder first, so never give it a real game folder.
+  scripts ignore that variable and require `-Qa`; phase 1 **deletes** that folder first, so never give it a real game folder.
 
 ## Honest QA
 

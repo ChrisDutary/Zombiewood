@@ -3,22 +3,22 @@
 > Historical task spec (November 2026). Paths refer to the original development machine; the project then lived in the
 > `Zombiewood/` folder of another repository.
 
-Read `Zombiewood/docs/PLAN.md` first (context, paths, rules). Repo: `C:\Users\chdut\OneDrive\Escritorio\2026-1GS242-Dutary-Christian`, branch `main`.
+Read `Zombiewood/docs/PLAN.md` first (context, paths, rules). Repo: `<repo>`, branch `main`.
 
 ## Goal
 Produce the technical specification T3–T8 need to replace Android underneath `libZombieWood.so` without guessing.
 This is a **read-only task with respect to the game**: you do not modify binaries or data.
 
 ## Inputs
-- `C:\Users\chdut\ZombiewoodDev\gamedata\lib\libZombieWood.so` (ELF32 ARM, not stripped), `classes.dex`, `AndroidManifest.xml`, `obb\*.obb`
-- Full APK: `C:\Users\chdut\OneDrive\Escritorio\techj5gameszombiew153.apk`
-- Imports/exports already extracted: `C:\Users\chdut\ZombiewoodDev\analysis\libZombieWood.dynsyms.json` (script `elfdyn.py` next to it)
+- `<dev>\gamedata\lib\libZombieWood.so` (ELF32 ARM, not stripped), `classes.dex`, `AndroidManifest.xml`, `obb\*.obb`
+- Full APK: `<apk-dir>\techj5gameszombiew153.apk`
+- Imports/exports already extracted: `<dev>\analysis\libZombieWood.dynsyms.json` (script `elfdyn.py` next to it)
 - Tools: REA (MCP `rea` if loaded, otherwise the `rea` CLI; skill `reverse-engineer-anything`). For the CLI, export first:
-  `JAVA_HOME=C:\Users\chdut\Tools\jdk-21.0.13+9`, `GHIDRA_INSTALL_DIR=C:\Users\chdut\Tools\ghidra_12.1.4_PUBLIC`,
-  `REA_JADX_MCP_JAR=C:\Users\chdut\Tools\android\jadx-headless-mcp-0.7.1-all.jar`, `REA_APKTOOL_COMMAND=C:\Users\chdut\Tools\android\apktool.bat`.
+  `JAVA_HOME=<tools>\jdk-21.0.13+9`, `GHIDRA_INSTALL_DIR=<tools>\ghidra_12.1.4_PUBLIC`,
+  `REA_JADX_MCP_JAR=<tools>\android\jadx-headless-mcp-0.7.1-all.jar`, `REA_APKTOOL_COMMAND=<tools>\android\apktool.bat`.
   Running Ghidra headless directly (`support\analyzeHeadless.bat`) also works. You may install extra analysis tools
-  in `C:\Users\chdut\Tools` (e.g. `pip install pyelftools capstone` with `python -m pip --user`).
-- Ghidra projects / large outputs: `C:\Users\chdut\ZombiewoodDev\analysis\` (never inside the repo).
+  in `<tools>` (e.g. `pip install pyelftools capstone` with `python -m pip --user`).
+- Ghidra projects / large outputs: `<dev>\analysis\` (never inside the repo).
 
 ## Deliverables (in the repo)
 `Zombiewood/docs/ANALYSIS.md` covering at least:

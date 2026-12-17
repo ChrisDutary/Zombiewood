@@ -13,6 +13,26 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ### Added
 - `AGENTS.md` (and `CLAUDE.md`, which points to it): guide for coding agents working on this repository.
+- `tools/package.ps1 -Preset`, to build with a preset from your own `CMakeUserPresets.json` (explained in
+  [`docs/BUILD.md`](docs/BUILD.md#your-own-paths-cmakeuserpresetsjson)).
+
+### Changed
+- **No more paths from the original development PC** in the versioned files. The Windows presets take vcpkg from the
+  `VCPKG_ROOT` environment variable and build in `../zombiewood-build/`, next to the repository; `tools/package.ps1` uses
+  the same folder by default. The Linux presets are unchanged. Documents use placeholders such as `<dev>`.
+- `tools/qa/`: `-Qa` is now mandatory (and `-Zip` and `-Apk` in phase 1). Phase 1 refuses to delete a folder that is not
+  empty unless it created it.
+- The `hle_libc` test only uses real game data if `ZW_GAMEDATA` is set, and says so when it skips that part.
+- `vcpkg.json` no longer repeats the version (it still said 0.1.0); `CMakeLists.txt` is the only place that has it.
+
+### Fixed
+- Binaries no longer contain the folders of the PC that builds them: `__FILE__` is trimmed, and a vcpkg triplet
+  (`cmake/triplets/`) does the same for SDL2, ANGLE and zlib and shortens their PDB paths. The published 0.3.0 packages
+  still have them. No change in behavior.
+- Documentation: the published executables do embed an icon derived from the game's art and a third-party cursor;
+  which physical gamepad and scenes were really tested; bug B2 (Esc) was fixed in 0.2.2; the exe creates no console since
+  0.2.2; audio queue of 150 ms; full list of platform-specific code; where `package.ps1` leaves the zip; historical parts
+  of `docs/PLAN.md`.
 
 ## [0.3.0] — 2026-12-17
 
