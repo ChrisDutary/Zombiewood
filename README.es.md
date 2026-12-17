@@ -23,7 +23,7 @@ unos 20 fps en pantalla; un escritorio Linux nativo está sin probar. Sin conexi
 
 ## Descargas
 
-En la sección **Releases** del repositorio ([última versión](https://github.com/ChrisDutary/Zombiewood/releases/latest)).
+En la sección **Releases** del repositorio ([todas las versiones](https://github.com/ChrisDutary/Zombiewood/releases)).
 Cada archivo tiene su `.sha256` al lado.
 
 | Sistema | Archivo | Notas |
@@ -51,7 +51,7 @@ Windows (para Linux ver [`docs/LINUX.md`](docs/LINUX.md)):
 ## Instalación
 
 1. Descarga `Zombiewood-Windows-x64-<versión>.zip` desde la sección **Releases** del repositorio
-   ([última versión](https://github.com/ChrisDutary/Zombiewood/releases/latest)) y descomprímelo
+   ([todas las versiones](https://github.com/ChrisDutary/Zombiewood/releases)) y descomprímelo
    en una carpeta con permiso de escritura (p. ej. `C:\Juegos\Zombiewood`, **no** en `Archivos de programa` ni dentro del
    zip). Contiene `zombiewood.exe`, `SDL2.dll`, `libEGL.dll`, `libGLESv2.dll`, `z.dll`, el runtime de Visual C++
    (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`), `gamecontrollerdb.txt`, `readme.txt`, `LICENSE.txt` y `licenses/`.
@@ -93,6 +93,9 @@ Guía completa, solución de problemas (FUSE, renderizado por software, WSL2) y 
 
 Cierra el juego y copia el **contenido** de la carpeta `Zombiewood-Win64` del zip nuevo encima de tu carpeta del juego
 (*Reemplazar los archivos en el destino*). El zip solo trae el programa: `saves/`, `data/` y `zombiewood.json` no se tocan.
+
+En Linux, sustituye el AppImage por el nuevo (sus datos están en `~/.local/share/zombiewood`) o copia el contenido de la
+carpeta `Zombiewood-Linux-x86_64` del tar.gz nuevo encima de la tuya.
 
 ### Pasar tu partida a otra PC
 
@@ -166,7 +169,8 @@ En PCs de la universidad o del trabajo no te saltes las políticas del administr
 
 ## Probarlo en tu PC y reportar resultados
 
-Hasta ahora solo se ha probado en una PC (Windows 11, NVIDIA RTX 3060; la versión de Linux en esa misma PC, bajo WSL2). Si lo pruebas en otra, abre un *issue* en el
+Hasta ahora solo se ha probado en una PC (Windows 11, NVIDIA RTX 3060; la versión de Linux en esa misma PC, bajo WSL2).
+Se conoce un posible cierre inesperado en una laptop i5-7300 con gráficos Intel HD 620, aún sin investigar. Si lo pruebas en otra, abre un *issue* en el
 repositorio (o escribe al autor) con:
 
 1. Sistema (versión/edición de Windows, o distribución y escritorio de Linux), CPU y GPU (Windows: `dxdiag` → pestaña

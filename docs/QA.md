@@ -167,3 +167,10 @@ framebuffer captures (`wshot`, `ZW_SETUP_SHOT`), in `ZombiewoodDev\qa-merge030\`
 
 Not tested: a physical gamepad and PlayStation glyphs in this build, audio by ear, Linux outside WSL2, *Always show* /
 *Always hide* after the merge, and a whole scene from start to finish.
+
+### Release 0.3.0
+
+- The published packages are built from the release commit, which only adds documentation to the code tested above
+  (`985a00c`). The `0.3.0-test.2` packages from that commit were installed and started on both systems.
+- The owner used the Windows test build 1 of 0.3.0 and reported that it works. No one has reported testing the Linux build yet.
+- Known and not investigated: a possible unexpected close on an i5-7300 laptop with Intel HD 620 graphics.

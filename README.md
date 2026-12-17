@@ -26,7 +26,7 @@ Offline only: Gameloft's servers no longer exist, so the online store, TapJoy, e
 
 ## Downloads
 
-From the repository's **Releases** section ([latest version](https://github.com/ChrisDutary/Zombiewood/releases/latest)).
+From the repository's **Releases** section ([all versions](https://github.com/ChrisDutary/Zombiewood/releases)).
 Every file has a `.sha256` next to it.
 
 | System | File | Notes |
@@ -54,7 +54,7 @@ Windows (for Linux see [`docs/LINUX.md`](docs/LINUX.md)):
 ## Installation
 
 1. Download `Zombiewood-Windows-x64-<version>.zip` from the repository's **Releases** section
-   ([latest version](https://github.com/ChrisDutary/Zombiewood/releases/latest)) and extract it into a folder you can
+   ([all versions](https://github.com/ChrisDutary/Zombiewood/releases)) and extract it into a folder you can
    write to (e.g. `C:\Games\Zombiewood`; **not** `Program Files`, and not inside the zip). It contains `zombiewood.exe`,
    `SDL2.dll`, `libEGL.dll`, `libGLESv2.dll`, `z.dll`, the Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`,
    `vcruntime140_1.dll`), `gamecontrollerdb.txt`, `readme.txt`, `LICENSE.txt` and `licenses/`.
@@ -94,6 +94,9 @@ Full guide, troubleshooting (FUSE, software rendering, WSL2) and details: [`docs
 
 Close the game and copy the **contents** of the new zip's `Zombiewood-Win64` folder over your game folder (*Replace the
 files in the destination*). The zip only contains the program: `saves/`, `data/` and `zombiewood.json` are never touched.
+
+On Linux, replace the AppImage with the new one (its data lives in `~/.local/share/zombiewood`), or copy the contents of
+the new tar.gz's `Zombiewood-Linux-x86_64` folder over yours.
 
 ### Moving your save to another PC
 
@@ -167,7 +170,8 @@ On school/work computers, do not bypass the administrator's policies; use your o
 
 ## Testing it on your PC and reporting results
 
-So far it has only been tested on one PC (Windows 11, NVIDIA RTX 3060; the Linux build on the same PC, under WSL2). If you try it on another one, open an *issue*
+So far it has only been tested on one PC (Windows 11, NVIDIA RTX 3060; the Linux build on the same PC, under WSL2).
+A possible unexpected close on an i5-7300 laptop with Intel HD 620 graphics is known and not investigated yet. If you try it on another one, open an *issue*
 in the repository with:
 
 1. System (Windows version/edition or Linux distribution and desktop), CPU and GPU (Windows: `dxdiag` → Display tab;

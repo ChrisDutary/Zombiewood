@@ -274,6 +274,15 @@ network).
 QA with real Windows input lives in `tools/qa/` (`qa_phase1…5`) and its results in [`QA.md`](QA.md).
 When opened with a double click, the exe detaches its console (no black window); from a terminal it keeps it.
 
+## Publishing a release
+
+1. Date the version in `CHANGELOG.md`, merge into `main`, and build the packages from that commit with both scripts.
+2. Tag that commit `vX.Y.Z` and create **one** GitHub release with the Windows zip, the AppImage, the tar.gz and their
+   `.sha256` files. Releases have been marked as *pre-release* so far, so GitHub has no "latest" release: link to the
+   Releases page instead.
+3. The in-game notice (`src/frontend/update_check.cpp`) uses the first release GitHub lists that is not a draft and whose
+   tag does not contain `-test`; pre-releases count. Test builds must therefore keep `-test` in their tag.
+
 ## Target layout
 
 `zw_core` (log/config/paths/platform), `zw_installer` (T9: APK → data, zlib + a built-in SHA-256), `zw_loader`, `zw_cpu` (+ `zw_cpu_deps` =
