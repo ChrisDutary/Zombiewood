@@ -28,7 +28,7 @@ using the **32-bit bionic ABI** (ARM32 struct layouts, not the Windows x64 ones)
 `src/hle/libc/` (one file per area), tests in `tests/hle_libc/` running test guest functions or calling the handlers directly.
 
 ## Proof
-Green tests; `zombiewood --load-only` with no pending libc imports (paste the list of imports still without a handler: only GLES/OpenSL/JNI should remain); a VFS test opening a real `.bar` from `C:\Users\chdut\ZombiewoodDev\gamedata\`.
+Green tests; `zombiewood --load-only` with no pending libc imports (paste the list of imports still without a handler: only GLES/OpenSL/JNI should remain); a VFS test opening a real `.bar` from `<dev>\gamedata\`.
 
 ## Constraints
 Edit only `src/hle/libc/`, `tests/hle_libc/` and their CMake. Contracts: `ask`. Commits `zombiewood(T4): ...`, no push.

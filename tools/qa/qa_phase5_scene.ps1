@@ -1,8 +1,9 @@
 # QA fase 5: jugar la escena 1 ("Body Count") hasta el final con entrada real (max N minutos), pasar por la pantalla de
 # resultados, cerrar la ventana y recargar para comprobar que las monedas/progreso persisten. Requiere saves con progreso.
-param([string]$Qa = "C:\Users\chdut\ZombiewoodDev\t10qa", [int]$MaxMinutes = 8)
+param([Parameter(Mandatory)][string]$Qa, [int]$MaxMinutes = 8)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\qa_lib.ps1"
+$Qa = (Resolve-Path -LiteralPath $Qa).Path   # la carpeta creada por la fase 1
 Qa-Init $Qa
 function PH { (Get-FileHash "$Qa\saves\player.dat" -Algorithm MD5).Hash.Substring(0, 8) }
 "player.dat antes: $(PH)"

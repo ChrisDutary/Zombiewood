@@ -1,8 +1,9 @@
 # QA fase 2: partida de N minutos con teclado/raton REALES (mover WASD + disparar con flechas/clic derecho),
 # captura cada minuto, volcado PCM del audio (ZW_AUDIO_DUMP) y fps del log. Cierra la ventana al final (guardado).
-param([string]$Qa = "C:\Users\chdut\ZombiewoodDev\t10qa", [int]$Minutes = 10)
+param([Parameter(Mandatory)][string]$Qa, [int]$Minutes = 10)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\qa_lib.ps1"
+$Qa = (Resolve-Path -LiteralPath $Qa).Path   # la carpeta creada por la fase 1
 Qa-Init $Qa
 $pcm = "$Qa\audio_dump.pcm"; Remove-Item $pcm -ErrorAction SilentlyContinue
 $before = Get-ChildItem "$Qa\saves" -File | Select-Object Name, Length, LastWriteTime

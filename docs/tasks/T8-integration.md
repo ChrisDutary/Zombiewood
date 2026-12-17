@@ -5,7 +5,7 @@
 Read `docs/PLAN.md`, `ANALYSIS.md`, `CONTRACTS.md`, `BUILD.md` and the code from T3–T7. Repo on `main`.
 
 ## Goal
-`zombiewood.exe` starts Zombiewood with the data in `C:\Users\chdut\ZombiewoodDev\gamedata\` and it can be played: main menu → match → shoot/move → back to the menu.
+`zombiewood.exe` starts Zombiewood with the data in `<dev>\gamedata\` and it can be played: main menu → match → shoot/move → back to the menu.
 
 ## Requirements
 - A startup sequence identical to the one T1 documents (UI/GL threads included), with `setPaths` pointing to T4's VFS.
@@ -16,7 +16,7 @@ Read `docs/PLAN.md`, `ANALYSIS.md`, `CONTRACTS.md`, `BUILD.md` and the code from
   screenshots; neutral accelerometer. Map configurable in `zombiewood.json`.
 - Resolution/orientation: landscape, render at a configurable internal resolution, scaling with aspect ratio.
 - Debug and fix collaboratively: if the failure belongs to another module, make the minimal fix and explain it in the commit (you may touch `src/**` in this task), or `ask` if it is a contract change.
-- Screenshots: save screenshots (`F12`) in `C:\Users\chdut\ZombiewoodDev\screens\` as evidence.
+- Screenshots: save screenshots (`F12`) in `<dev>\screens\` as evidence.
 
 ## Proof
 Screenshots of the logo/main menu, of a match in progress and of the log without critical pending imports; a description of what works/does not work (audio, videos, saving), measured FPS.

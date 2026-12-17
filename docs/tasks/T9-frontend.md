@@ -22,7 +22,7 @@ A Ship of Harkinian-like experience for the end user.
   A `skip_videos` option in `zombiewood.json`.
 
 ## Proof
-A test from a clean folder: exe + DLLs → choose `C:\Users\chdut\OneDrive\Escritorio\techj5gameszombiew153.apk` → it installs → the game starts. Screenshots of the menu.
+A test from a clean folder: exe + DLLs → choose `<apk-dir>\techj5gameszombiew153.apk` → it installs → the game starts. Screenshots of the menu.
 
 ## Constraints
 Edit `src/frontend/`, `src/installer/`, `src/core/` (config), tests and docs. Commits `zombiewood(T9): ...`, no push.

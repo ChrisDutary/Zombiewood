@@ -10,15 +10,19 @@ mouse, gamepad → virtual touches on the HUD). The Linux build is the same runt
 of ANGLE and no video playback yet; see [`docs/LINUX.md`](docs/LINUX.md).
 
 > ## ⚠️ The game is not included
-> This repository and the download package **contain no Zombiewood data at all** (no code, graphics, sound or videos).
-> Every user must provide **their own legitimate copy** of the game; the built-in installer extracts what it needs from
-> your APK. Game files (`*.apk`, `*.obb`, `*.so`, `data/`) are excluded in `.gitignore`, and the packaging script refuses
-> to build a zip that contains them.
+> This repository and the download packages **contain no Zombiewood game data** (no code, levels, sounds, videos or
+> other files from the APK). The one exception to "nothing from the game" is the program's icon: the published
+> executables embed an **icon derived from the game's art**, and also a **mouse cursor made by a third party**. Neither
+> image is in this repository (see [below](#application-icon-optional)). Every user must provide **their own legitimate
+> copy** of the game; the built-in installer extracts what it needs from your APK. Game files (`*.apk`, `*.obb`, `*.so`,
+> `data/`) are excluded in `.gitignore`, and the packaging script refuses to build a zip that contains them.
 
-Status: playable, at 60 fps on Windows (tutorial, movie menu and scene 1 "Body Count" fully completed, with saving and loading; see
-[`docs/QA.md`](docs/QA.md) for what has and has not been tested: physical gamepads and scenes 2+ are untested).
-On Linux it has only been run under WSL2, where about 20 fps were seen on screen; a native Linux desktop is untested.
-Offline only: Gameloft's servers no longer exist, so the online store, TapJoy, etc. do not work.
+Status: playable, at 60 fps on Windows (tutorial, movie menu and scene 1 "Body Count" fully completed, with saving and
+loading; see [`docs/QA.md`](docs/QA.md) for what has and has not been tested). With 0.3.0, scene 4 was entered and
+played briefly but not completed; beyond the first scene, no full scene has a recorded test. A physical gamepad
+(DualSense over USB) worked on Windows with 0.2.2; none has been tested with 0.3.0 or on Linux. On Linux it has only
+been run under WSL2, where about 20 fps were seen on screen; a native Linux desktop is untested. Offline only:
+Gameloft's servers no longer exist, so the online store, TapJoy, etc. do not work.
 
 > Since 0.3.0 the port menu (F1) is available in **English and Spanish** and follows your system language
 > (change it in *Graphics → Menu language*). Older versions only had Spanish menus; some names below still show
@@ -86,7 +90,8 @@ or paste the APK path into the text field), then **Jugar / Play (Enter)**. `--in
 - **Requirements:** glibc 2.38+ (Ubuntu 24.04, Fedora 39, Debian 13…), X11 or Wayland, OpenGL ES 3.0 (Mesa or the vendor
   driver). SDL2 is bundled; the OpenGL ES/EGL libraries are the system's.
 - **Known limits:** videos (logo, intro, "movie complete") are skipped for now; there is no *Backend* option (it is
-  Windows-only); tested only under WSL2 (about 20 fps on screen there); Steam Deck is untested. Saves are compatible with the Windows version (copy `saves/`).
+  Windows-only); tested only under WSL2 (about 20 fps on screen there); physical gamepads and Steam Deck are untested.
+  Saves are compatible with the Windows version (copy `saves/`).
 
 Full guide, troubleshooting (FUSE, software rendering, WSL2) and details: [`docs/LINUX.md`](docs/LINUX.md).
 
@@ -170,9 +175,10 @@ On school/work computers, do not bypass the administrator's policies; use your o
 
 ## Testing it on your PC and reporting results
 
-So far it has only been tested on one PC (Windows 11, NVIDIA RTX 3060; the Linux build on the same PC, under WSL2).
-A possible unexpected close on an i5-7300 laptop with Intel HD 620 graphics is known and not investigated yet. If you try it on another one, open an *issue*
-in the repository with:
+All the tests in [`docs/QA.md`](docs/QA.md) were done on one PC (Windows 11, NVIDIA RTX 3060; the Linux build on the
+same PC, under WSL2). The only report from another one is a possible unexpected close on an i5-7300 laptop with Intel HD
+620 graphics, which has not been investigated yet. If you try it on yours, please report it by opening an
+[*issue*](https://github.com/ChrisDutary/Zombiewood/issues) in the repository with:
 
 1. System (Windows version/edition or Linux distribution and desktop), CPU and GPU (Windows: `dxdiag` → Display tab;
    Linux: the `GL_RENDERER` line of the log).
@@ -188,19 +194,23 @@ See [`docs/BUILD.md`](docs/BUILD.md) (Windows: VS 2022 Build Tools + vcpkg + `wi
 distro packages + `linux-release` preset). To build the packages:
 
 ```powershell
-pwsh tools\package.ps1 -Clean      # configures, builds, tests and creates dist\Zombiewood-Windows-x64-<version>.zip
+pwsh tools\package.ps1 -Clean      # configures, builds, tests and creates Zombiewood-Windows-x64-<version>.zip (+ .sha256)
 ```
 
 ```sh
 tools/package-linux.sh --clean     # same on Linux: Zombiewood-Linux-x86_64-<version>.AppImage and .tar.gz (+ .sha256)
 ```
 
+By default the Windows zip is written to `..\zombiewood-build\dist\` (next to the repository folder, not inside it) and the
+Linux packages to `~/zw/dist/`; change it with `-DistDir` / `--dist-dir`.
+
 Technical documentation: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ANALYSIS.md`](docs/ANALYSIS.md) (APK analysis),
 [`docs/CONTRACTS.md`](docs/CONTRACTS.md) (interfaces between modules), [`docs/QA.md`](docs/QA.md).
 
 ### Application icon (optional)
 
-The icon is not versioned (it is game art). To embed it in `zombiewood.exe`, generate the `.ico` from your image before building:
+The icon is not versioned (it is derived from the game's art), but the published packages embed it. To embed one in
+`zombiewood.exe`, generate the `.ico` from your image before building:
 
 ```powershell
 pwsh tools/make_icon.ps1 -Source C:\path\to\your\icon.jpg   # writes resources/zombiewood.ico
@@ -211,8 +221,9 @@ file (window icon, AppImage icon); the scripts that generate it are PowerShell, 
 
 ### Game cursor (optional)
 
-Like the icon, the cursor is not versioned. To embed it, generate the resource from a PNG with transparency (it uses the
-figure in the left half of the image; `-Whole` uses the whole image):
+Like the icon, the cursor (third-party art) is not versioned, but the published packages embed it. To embed one,
+generate the resource from a PNG with transparency (it uses the figure in the left half of the image; `-Whole` uses the
+whole image):
 
 ```powershell
 pwsh tools/make_cursor.ps1 -Source C:\path\to\cursor.png   # writes resources/zombiewood_cursor.bin
@@ -243,19 +254,21 @@ This repository's own code is the runtime (loader, HLE, frontend). It uses, unmo
 
 The full license texts ship in `licenses/` inside each package (the Linux ones also carry the licenses of the bundled
 SDL2 dependencies). *Zombiewood* is the property of its respective owners
-(Gameloft / TechJ5 Games); this project is not affiliated with them, does not redistribute their content and requires a
-legitimate copy.
+(Gameloft / TechJ5 Games); this project is not affiliated with them, does not redistribute the game's code or data and
+requires a legitimate copy.
 
 ## Legal
 
 - **Project license:** this repository's own code and documentation (runtime, tools and docs) are released under the
   [MIT license](LICENSE) — © 2026 ChrisDutary. You may use, modify and redistribute them as long as you keep the
   copyright notice; they are provided "as is", **without warranty of any kind**.
-- **The game is not part of the project:** *Zombiewood*, its name, logos, graphics, sounds, videos, code and data are the
-  property of Gameloft and their respective owners. This repository and its downloads **do not include** any game
-  content; every user must provide their own legitimate copy. The MIT license does **not** apply to that content.
+- **The game is not part of the project:** *Zombiewood*, its name, logos, graphics, sounds, videos, code and data are
+  the property of Gameloft and their respective owners. This repository and its downloads **do not include** the game's
+  code or data (the published executables do embed an icon derived from its art, see below); every user must provide
+  their own legitimate copy. The MIT license does **not** apply to that content.
 - **No affiliation:** this is an independent, non-profit project, not related to or endorsed by Gameloft. All
   trademarks belong to their owners.
-- **Third-party art:** the icon and cursor the executable may embed belong to their authors and are not covered by the
-  MIT license. The libraries used keep their own licenses (see the table above and `licenses/`).
+- **Third-party art:** the icon (derived from the game's art) and the cursor embedded in the published executables
+  belong to their authors and are not covered by the MIT license; this repository does not include them. The libraries
+  used keep their own licenses (see the table above and `licenses/`).
 - If you hold any rights and want something removed, open an *issue* in the repository and it will be handled.

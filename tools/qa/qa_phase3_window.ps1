@@ -1,7 +1,8 @@
 # QA fase 3: recarga de partida, pantalla completa (F11 y Alt+Enter), redimensionar, minimizar/restaurar, Alt+Tab.
-param([string]$Qa = "C:\Users\chdut\ZombiewoodDev\t10qa")
+param([Parameter(Mandatory)][string]$Qa)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\qa_lib.ps1"
+$Qa = (Resolve-Path -LiteralPath $Qa).Path   # la carpeta creada por la fase 1
 Qa-Init $Qa
 function Rect { $r = New-Object W+RECT; [W]::GetWindowRect($script:Hwnd, [ref]$r) | Out-Null; "{0}x{1}@{2},{3}" -f ($r.R - $r.L), ($r.B - $r.T), $r.L, $r.T }
 function Fg { $sb = New-Object System.Text.StringBuilder 256; [W]::GetWindowText([W]::GetForegroundWindow(), $sb, 256) | Out-Null; $sb.ToString() }

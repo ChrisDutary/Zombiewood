@@ -1,8 +1,9 @@
 # QA fase 4: menu F1 con CLICS REALES de raton (Graficos > Mostrar FPS), clic real en una escena del juego, partida corta,
 # cierre de la ventana (guardado) y recarga. Requiere una partida con progreso en <Qa>\saves.
-param([string]$Qa = "C:\Users\chdut\ZombiewoodDev\t10qa")
+param([Parameter(Mandatory)][string]$Qa)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\qa_lib.ps1"
+$Qa = (Resolve-Path -LiteralPath $Qa).Path   # la carpeta creada por la fase 1
 Qa-Init $Qa
 function Cfg { Get-Content "$Qa\zombiewood.json" -Raw | ConvertFrom-Json }
 function Hashes { (Get-ChildItem "$Qa\saves" -File | Where-Object { $_.Name -match "^(player|level|zomb)\.dat$" } | Get-FileHash -Algorithm MD5 | ForEach-Object { "{0}={1}" -f (Split-Path -Leaf $_.Path), $_.Hash.Substring(0, 8) }) -join " " }

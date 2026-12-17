@@ -4,7 +4,8 @@ ZOMBIEWOOD for Linux x86_64 (native port) - version @VERSION@
 This package does NOT include the game. You need your own legitimate copy of
 Zombiewood 1.5.3 (Android APK by Gameloft/TechJ5, package
 techj5gameszombiew153). Zombiewood runs by loading the files from that APK;
-nothing from it is redistributed here.
+none of its code or data is redistributed here. (The program embeds an icon
+derived from the game's art and a third-party mouse cursor.)
 
 REQUIREMENTS
 - A 64-bit (x86_64) Linux with glibc 2.38 or newer (Ubuntu 24.04, Fedora 39,
