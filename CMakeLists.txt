@@ -8,6 +8,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
+# __FILE__ (tambien el de las dependencias de FetchContent) sin la ruta absoluta de quien compila: acaba en los binarios.
+if(MSVC)
+  file(TO_NATIVE_PATH "${CMAKE_BINARY_DIR}/" _zw_trim_bin)
+  file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}/" _zw_trim_src)
+  add_compile_options("/d1trimfile:${_zw_trim_bin}" "/d1trimfile:${_zw_trim_src}")
+else()
+  add_compile_options("-fmacro-prefix-map=${CMAKE_BINARY_DIR}/=" "-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=")
+endif()
+
 include(CTest)
 include(ZwDependencies)
 

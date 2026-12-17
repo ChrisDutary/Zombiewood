@@ -1,13 +1,24 @@
 # QA fase 1: descomprime el zip del release en una carpeta vacia, arranque limpio, instalacion desde el APK con
 # dialogo de Windows real, logo+intro, tutorial, F1. Mide tiempos desde el log.
-param([string]$Zip = "C:\Users\chdut\ZombiewoodDev\dist\Zombiewood-Win64-0.1.0.zip",
-      [string]$Qa  = "C:\Users\chdut\ZombiewoodDev\t10qa",
-      [string]$Apk = "C:\Users\chdut\OneDrive\Escritorio\techj5gameszombiew153.apk")
+#   -Zip  zip del release    -Apk  tu APK del juego
+#   -Qa   carpeta de pruebas; SE BORRA al empezar. Solo se acepta si no existe, esta vacia o la creo esta misma fase.
+param([Parameter(Mandatory)][string]$Zip,
+      [Parameter(Mandatory)][string]$Qa,
+      [Parameter(Mandatory)][string]$Apk)
 $ErrorActionPreference = "Stop"
+$Zip = (Resolve-Path -LiteralPath $Zip).Path; $Apk = (Resolve-Path -LiteralPath $Apk).Path
+$Qa = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Qa).TrimEnd('\')
+$marker = ".zombiewood-qa"                                  # marca las carpetas creadas por esta fase
+if (Test-Path -LiteralPath $Qa) {
+  if ((Get-ChildItem -LiteralPath $Qa -Force | Select-Object -First 1) -and -not (Test-Path -LiteralPath (Join-Path $Qa $marker))) {
+    throw "$Qa ya existe y no la creo esta fase de QA (no tiene $marker): no se borra. Indica en -Qa una carpeta nueva."
+  }
+  Remove-Item -Recurse -Force -LiteralPath $Qa
+}
 . "$PSScriptRoot\qa_lib.ps1"
-if (Test-Path $Qa) { Remove-Item -Recurse -Force $Qa }
-$tmp = "$Qa.unzip"; if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
-Expand-Archive $Zip $tmp; Move-Item "$tmp\Zombiewood-Win64" $Qa; Remove-Item -Recurse -Force $tmp
+$tmp = "$Qa.unzip-$([guid]::NewGuid().ToString('N'))"
+Expand-Archive -LiteralPath $Zip $tmp; Move-Item "$tmp\Zombiewood-Win64" $Qa; Remove-Item -Recurse -Force $tmp
+New-Item -ItemType File (Join-Path $Qa $marker) | Out-Null
 Qa-Init $Qa
 "contenido: " + ((Get-ChildItem $Qa -Recurse -File | ForEach-Object { $_.FullName.Substring($Qa.Length + 1) }) -join ", ")
 $t0 = Get-Date

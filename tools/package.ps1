@@ -1,12 +1,15 @@
 <#
 .SYNOPSIS
-  Genera el release Win64 de Zombiewood desde cero: configura + compila con el preset win-release,
+  Genera el release Win64 de Zombiewood desde cero: configura + compila con el preset win-release (o -Preset),
   pasa ctest, copia el exe y las DLL a Zombiewood-Win64/ y crea Zombiewood-Windows-x64-<version>.zip (la carpeta de staging sigue siendo Zombiewood-Win64).
 
 .PARAMETER DistDir
-  Carpeta de salida (por defecto C:\Users\chdut\ZombiewoodDev\dist).
+  Carpeta de salida (por defecto ..\zombiewood-build\dist, junto al repositorio).
 .PARAMETER BuildDir
-  Directorio de build (por defecto el binaryDir del preset: ...\ZombiewoodDev\build\win-release).
+  Directorio de build (por defecto el binaryDir del preset win-release: ..\zombiewood-build\win-release).
+.PARAMETER Preset
+  Preset de configuracion (por defecto win-release). Sirve para usar uno propio de CMakeUserPresets.json; el directorio
+  de build sigue siendo BuildDir. El preset win-release necesita la variable de entorno VCPKG_ROOT.
 .PARAMETER Clean
   Borra BuildDir antes de configurar (build realmente desde cero; tarda 10-20 min la primera vez).
 .PARAMETER SkipBuild
@@ -20,14 +23,20 @@ gamecontrollerdb.txt, readme.txt y licencias de terceros.
 #>
 [CmdletBinding()]
 param(
-  [string]$DistDir  = 'C:\Users\chdut\ZombiewoodDev\dist',
-  [string]$BuildDir = 'C:\Users\chdut\ZombiewoodDev\build\win-release',
+  [string]$DistDir,
+  [string]$BuildDir,
+  [string]$Preset = 'win-release',
   [switch]$Clean,
   [switch]$SkipBuild,
   [switch]$SkipTests
 )
 $ErrorActionPreference = 'Stop'
 $root    = Split-Path -Parent $PSScriptRoot            # Zombiewood/
+$outRoot = Join-Path (Split-Path -Parent $root) 'zombiewood-build'   # fuera del repo, como en CMakePresets.json
+if (-not $DistDir)  { $DistDir  = Join-Path $outRoot 'dist' }
+if (-not $BuildDir) { $BuildDir = Join-Path $outRoot 'win-release' }
+$DistDir  = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DistDir)
+$BuildDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildDir)
 $pkgSrc  = Join-Path $PSScriptRoot 'package'           # tools/package/
 $vsBase  = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools'
 $vcvars  = Join-Path $vsBase 'VC\Auxiliary\Build\vcvars64.bat'
@@ -49,8 +58,13 @@ function Invoke-Native([string]$what, [scriptblock]$cmd) {
 # ---- 1. Entorno MSVC (vcvars64 + cmake/ninja de Build Tools) ----
 if (-not $SkipBuild) {
   if (-not (Test-Path $vcvars)) { throw "No se encuentra vcvars64.bat: $vcvars (instala VS 2022 Build Tools con C++)" }
+  $vcpkgRoot = $env:VCPKG_ROOT   # vcvars64 la cambia por la copia de vcpkg de Visual Studio
+  if ($Preset -eq 'win-release' -and -not $vcpkgRoot) {
+    throw 'Define VCPKG_ROOT con la carpeta de vcpkg, o usa -Preset con uno de tu CMakeUserPresets.json (ver docs/BUILD.md)'
+  }
   $envDump = cmd /c "`"$vcvars`" >nul && set"
   foreach ($l in $envDump) { if ($l -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2] } }
+  if ($vcpkgRoot) { $env:VCPKG_ROOT = $vcpkgRoot }
   $env:PATH = "$cmakeDir\CMake\bin;$cmakeDir\Ninja;$env:PATH"
 
   if ($Clean -and (Test-Path $BuildDir)) {
@@ -59,8 +73,8 @@ if (-not $SkipBuild) {
   }
   Push-Location $root
   try {
-    Write-Host '== Configurando (preset win-release)'
-    Invoke-Native 'cmake --preset' { cmake --preset win-release -B $BuildDir }
+    Write-Host "== Configurando (preset $Preset)"
+    Invoke-Native 'cmake --preset' { cmake --preset $Preset -B $BuildDir }
     Write-Host '== Compilando'
     Invoke-Native 'cmake --build' { cmake --build $BuildDir }
     if (-not $SkipTests) {

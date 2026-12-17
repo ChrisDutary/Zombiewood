@@ -59,7 +59,7 @@ class Track {
   void pause();
   void stop();     // detiene y descarta la cola
   void release();  // libera el dispositivo; despierta writers bloqueados
-  // Copia a la cola; bloquea mientras haya > ~100 ms en cola y la pista este sonando. Si esta en
+  // Copia a la cola; bloquea mientras la cola tenga latency_ms() o mas y la pista este sonando. Si esta en
   // pausa/parada nunca bloquea: acepta hasta un tope y devuelve los bytes aceptados. -1 si liberada.
   int write(const void* pcm, int bytes);
   int play_state() const { return state_.load(); }

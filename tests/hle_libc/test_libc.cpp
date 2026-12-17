@@ -1,6 +1,6 @@
 // Tests de zw_hle_libc (T4). Cada funcion se invoca por su stub guest (svc -> handler) con
 // call_guest, asi que se prueba tambien el marshalling AAPCS softfp de extremo a extremo.
-// Si existe C:\Users\chdut\ZombiewoodDev\gamedata (o ZW_GAMEDATA) se prueban ademas los OBB reales.
+// Con ZW_GAMEDATA=<carpeta con obb/> se prueban ademas los OBB reales; sin la variable, esa parte se omite.
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -500,10 +500,10 @@ int main() {
     TestTime();
     TestPthread();
     TestMisc();
-    fs::path gd = "C:/Users/chdut/ZombiewoodDev/gamedata";
-    if (const char* e = std::getenv("ZW_GAMEDATA")) gd = e;
-    if (fs::exists(gd / "obb")) TestGameData(gd, home);
-    else std::printf("[gamedata] no encontrado, se omite\n");
+    const char* gd = std::getenv("ZW_GAMEDATA");
+    if (!gd || !*gd) std::printf("[gamedata] ZW_GAMEDATA no definida: se omiten las pruebas con los OBB reales\n");
+    else if (!fs::exists(fs::path(gd) / "obb")) std::printf("[gamedata] no existe %s/obb: se omiten las pruebas con los OBB reales\n", gd);
+    else TestGameData(gd, home);
   } catch (const GuestFault& f) {
     std::printf("GuestFault: %s\n", f.what());
     ++g_failed;
