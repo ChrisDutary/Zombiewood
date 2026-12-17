@@ -182,8 +182,10 @@ Windows; on Linux, never), audio by ear, Linux outside WSL2, *Always show* /
 
 ## Unreleased — personal paths removed (2026-12-17)
 
-Same PC: Windows 11 with the RTX 3060 and WSL2 Ubuntu 24.04. Only builds, tests, packages and scripts were exercised;
-**the game was not started** with these builds.
+Same PC: Windows 11 with the RTX 3060 and WSL2 Ubuntu 24.04 (WSLg, `SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12`). The
+game was started from the final packages, built from `17fa2fe`, with a copy of the owner's save (4,910 coins, 77 %).
+Input was simulated (window messages, synthetic keys and the port's `--control` commands), not a person playing. Screenshots are photos of
+the real window (`PrintWindow`), in `<dev>\qa-cleanup\`.
 
 | Test | Result | Evidence / notes |
 |---|---|---|
@@ -194,3 +196,10 @@ Same PC: Windows 11 with the RTX 3060 and WSL2 Ubuntu 24.04. Only builds, tests,
 | `hle_libc` with `ZW_GAMEDATA` (real OBBs) | ✅ 174/174 checks | Windows only |
 | Build paths inside the packages | ✅ none | strings (ASCII and UTF-16) of every file in the zip, the tar.gz and the AppImage. The published 0.3.0 does contain them: `zombiewood.exe`, `SDL2.dll`, `libEGL.dll`, `libGLESv2.dll` and `z.dll` on Windows, and the `zombiewood` binary on Linux |
 | `tools/qa/` | ⚠️ partial | parameters and the phase 1 check that refuses to delete a foreign folder were tested; the phases themselves were **NOT** run again |
+| Windows zip: wizard → file dialog → APK → Play → save loaded → F1 menu → scene 4 → move → pause → close the window | ✅ | 13 files, SHA-256 verified; **60 fps**; exit code 0; no new errors in the log compared with 0.3.0 |
+| Linux AppImage: the same, typing the APK path (no `zenity`) | ✅ | **57–60 fps** by the port's counter, on the AMD integrated GPU (D3D12); exit code 0; no new errors |
+| Linux tar.gz: start, load the save, close the window | ✅ | about **20 fps**, same GPU; exit code 0. In this run WSLg added `[WARN:COPY MODE]` to the window title, not seen in the AppImage run; cause not investigated |
+| `F1` key (synthetic, with scancode) opens the menu | ✅ | Windows zip and Linux tar.gz |
+
+Not tested with these builds: physical gamepad, audio by ear, a whole scene from start to finish, native Linux, and the
+NVIDIA GPU on Linux.
