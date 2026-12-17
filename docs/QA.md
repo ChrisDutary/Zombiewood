@@ -145,3 +145,25 @@ by the binary and the bundled libraries: `GLIBC_2.38`.
 | Menu in English | ✅ | Graphics and Controls windows fully translated (screenshots); Spanish unchanged |
 | Update check | ✅ | real GitHub: latest `v0.2.2` < 0.3.0 → no notice; simulated `v9.9.9` → banner with *Download* |
 | Gamepad hints with real controller, Auto mode switching by hand | ⏳ Pending user test | |
+
+## v0.3.0 — usability + Linux merged (2026-12-17)
+
+Both branches merged, same PC. Windows: NVIDIA RTX 3060, ANGLE D3D11. Linux: WSL2 Ubuntu 24.04, WSLg with
+`SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12` (the wizard with X11 + llvmpipe, driven by `xdotool`). Saves: a copy of the
+owner's (4,910 coins, 77 %). In-game input was sent with the port's own `--script` commands, not by hand. Screenshots are
+framebuffer captures (`wshot`, `ZW_SETUP_SHOT`), in `ZombiewoodDev\qa-merge030\`.
+
+| Test | Windows | Linux | Notes |
+|---|---|---|---|
+| Build + `ctest` | ✅ 8/8 | ✅ 8/8 | no compiler warnings about translated format strings (`T()` is marked `format_arg` for GCC) |
+| Wizard in Spanish and English: welcome → invalid file → error → real APK → installed → Play | ✅ | ✅ | Windows: the real file dialog (title per language); Linux: typed path, language taken from `LANG`. Installer stages and errors are translated too |
+| `zenity` title and filters in both languages | — | ✅ | checked on the command line the port launches; `kdialog` NOT TESTED |
+| F1 menu in both languages (Graphics, Controls, Audio, About) | ✅ | ✅ | *Backend* is shown on Windows and absent on Linux (Graphics and About) |
+| Load the save, enter scene 4 "Babysitter", move, pause | ✅ | ✅ | exit code 0 |
+| Touch sticks, *Automatic* | ✅ | ✅ | hidden with keyboard and gamepad, shown with mouse. **Fixed:** after the scene intro the game shows them again and the port re-hid them every 120 frames, i.e. ~6 s at 20 fps; now every 0.5 s of real time |
+| Button hints | ✅ | ✅ | `P`/`Q`/`E` with keyboard, `Start`/`RB`/`Y` with gamepad (simulated events), none while paused. They are also drawn during the scene's intro camera |
+| New version notice | ✅ | ✅ | real GitHub query (WinHTTP / `curl`): `v0.2.2`, no notice; simulated `v9.9.9`: banner in both languages. `wget` NOT TESTED |
+| Frame rate | 60 fps | 20–23 fps | Linux: WSLg + Wayland |
+
+Not tested: a physical gamepad and PlayStation glyphs in this build, audio by ear, Linux outside WSL2, *Always show* /
+*Always hide* after the merge, and a whole scene from start to finish.

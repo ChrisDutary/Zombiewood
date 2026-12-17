@@ -277,12 +277,13 @@ class GlThread {
     if (gs.in_level) {
       const bool hide = s_.hud_sticks == "hide" ||
                         (s_.hud_sticks == "auto" && mapper_.last_device() != input::Mapper::Device::Mouse);
-      // Al entrar en una escena el HUD Flash se recrea: reaplicar al entrar, al cambiar y cada ~2 s por seguridad.
-      if (!was_in_level_ || hide != sticks_hidden_ || frame_ - sticks_applied_frame_ > 120) {
+      // Al entrar en una escena el HUD Flash se recrea: reaplicar al entrar, al cambiar y cada
+      // 0,5 s (tiempo real, no frames: tras la intro de la escena el HUD vuelve a mostrarlos y a 20 fps se notaba).
+      if (!was_in_level_ || hide != sticks_hidden_ || Clock::now() - sticks_applied_ > std::chrono::milliseconds(500)) {
         jni::call_native("Game_nativeXperiaToggleJoysticks", hide ? kSticksHidden : kSticksVisible);
         if (!was_in_level_ || hide != sticks_hidden_) log::Info("hud: sticks tactiles {}", hide ? "ocultos" : "visibles");
         sticks_hidden_ = hide;
-        sticks_applied_frame_ = frame_;
+        sticks_applied_ = Clock::now();
       }
     }
     if (gs.in_level != was_in_level_) log::Info("hud: {} escena", gs.in_level ? "dentro de" : "fuera de");
@@ -899,7 +900,7 @@ class GlThread {
   static constexpr int kSticksVisible = 0, kSticksHidden = 1;
   bool was_in_level_ = false, sticks_hidden_ = false;
   unsigned last_raw_[3] = {};
-  long long sticks_applied_frame_ = 0;
+  Clock::time_point sticks_applied_{};
   Clock::time_point next_frame_;
   std::deque<std::string> cmds_;
   Clock::time_point wait_until_{};
