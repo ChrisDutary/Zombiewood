@@ -126,7 +126,16 @@ bool Settings::Save() const {
 }
 
 void Settings::ApplyBackendEnv() const {
-#ifndef _WIN32
+#ifdef __APPLE__
+  // macOS: ANGLE sobre Metal (unico backend que se ofrece); "backend" se ignora.
+  if (const char* v = std::getenv("ANGLE_DEFAULT_PLATFORM"); v && *v) {
+    log::Info("backend: ANGLE_DEFAULT_PLATFORM={} (del entorno)", v);
+  } else {
+    plat::SetEnv("ANGLE_DEFAULT_PLATFORM", "metal");
+    log::Info("backend: ANGLE metal (la opcion \"backend\" solo aplica en Windows)");
+  }
+  return;
+#elif !defined(_WIN32)
   // Linux: no hay ANGLE; SDL usa el EGL/GLES del sistema (Mesa o el driver propietario) y "backend" se ignora.
   log::Info("backend: EGL/GLES del sistema (la opcion \"backend\" solo aplica en Windows)");
   return;

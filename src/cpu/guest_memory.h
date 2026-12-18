@@ -59,6 +59,9 @@ class GuestMemory {
   // Reserva los 4 GiB. Idempotente y thread-safe. false si el host no puede reservar.
   static bool Init();
   static bool IsInitialized();
+  // Tamano de pagina del host (4 KiB en x64; 16 KiB en macOS arm64), valido tras Init(). Una guarda que deba fallar
+  // por si sola tiene que ocupar paginas host enteras: las paginas guest de 4 KiB comparten pagina host.
+  static gsize HostPageSize();
 
   // --- Paginas -------------------------------------------------------------
   // Mapea [addr, addr+size) (redondeado a paginas) en una direccion fija. Contenido a cero.

@@ -1,4 +1,4 @@
-// Pequenas diferencias entre Windows (MSVC) y Linux (GCC/Clang) reunidas en un sitio: hora local, apertura de
+// Pequenas diferencias entre Windows (MSVC), Linux (GCC/Clang) y macOS (Apple Clang) reunidas en un sitio: hora local, apertura de
 // ficheros por std::filesystem::path, entorno, comparaciones sin mayusculas y memoria del sistema.
 // El resto del codigo no deberia necesitar #ifdef _WIN32 para estas cosas.
 #pragma once
@@ -32,7 +32,11 @@ int StrNCaseCmp(const char* a, const char* b, std::size_t n);
 std::uint64_t TotalRamBytes();
 std::uint64_t AvailRamBytes();
 
-// Nombre corto de la plataforma para logs y "Acerca de": "Windows x64" / "Linux x86_64".
+// Nombre corto de la plataforma para logs y "Acerca de": "Windows x64" / "Linux x86_64" / "macOS arm64".
 const char* Name();
+
+// Contador de programa del host guardado en el ucontext_t que recibe un manejador de senal SA_SIGINFO (tercer
+// argumento). nullptr si no se sabe (o en Windows, que no usa senales para esto).
+const void* SignalContextPc(const void* ucontext);
 
 }  // namespace zw::plat

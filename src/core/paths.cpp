@@ -1,6 +1,8 @@
 #include "core/paths.h"
 
+#include <cstdint>
 #include <cstdlib>
+#include <cstring>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -11,6 +13,11 @@
 
 #include <climits>
 #include <string>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#include <spawn.h>
+#include <vector>
+#endif
 #endif
 
 namespace zw::paths {
@@ -41,6 +48,49 @@ void OpenFolder(const std::filesystem::path& p) {
   std::error_code ec;
   std::filesystem::create_directories(p, ec);
   ShellExecuteW(nullptr, L"explore", p.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+#elif defined(__APPLE__)
+
+namespace {
+const char* Env(const char* name) {
+  const char* v = std::getenv(name);
+  return v && *v ? v : nullptr;
+}
+}  // namespace
+
+std::filesystem::path ExeDir() {
+  std::uint32_t n = 0;
+  _NSGetExecutablePath(nullptr, &n);
+  std::string buf(n, '\0');
+  if (n == 0 || _NSGetExecutablePath(buf.data(), &n) != 0) return std::filesystem::current_path();
+  buf.resize(std::strlen(buf.c_str()));
+  std::error_code ec;
+  auto p = std::filesystem::weakly_canonical(std::filesystem::path(buf), ec);
+  return (ec ? std::filesystem::path(buf) : p).parent_path();
+}
+
+// $ZOMBIEWOOD_HOME o ~/Library/Application Support/Zombiewood (lo habitual en macOS; dentro de un .app el
+// ejecutable no debe escribir junto a si mismo). Sin modo portable.
+std::filesystem::path Home() {
+  static const std::filesystem::path dir = [] {
+    if (const char* v = Env("ZOMBIEWOOD_HOME")) return std::filesystem::path(v);
+    if (const char* h = Env("HOME")) return std::filesystem::path(h) / "Library" / "Application Support" / "Zombiewood";
+    return std::filesystem::temp_directory_path() / "Zombiewood";
+  }();
+  return dir;
+}
+
+bool IsPortable() { return false; }
+
+void OpenFolder(const std::filesystem::path& p) {
+  std::error_code ec;
+  std::filesystem::create_directories(p, ec);
+  // /usr/bin/open (Finder). posix_spawn: no bloquea mas que el arranque de open, que vuelve enseguida.
+  const std::string path = p.string();
+  char* argv[] = {const_cast<char*>("open"), const_cast<char*>(path.c_str()), nullptr};
+  pid_t pid = 0;
+  if (posix_spawn(&pid, "/usr/bin/open", nullptr, nullptr, argv, nullptr) == 0) waitpid(pid, nullptr, 0);
 }
 
 #else  // Linux

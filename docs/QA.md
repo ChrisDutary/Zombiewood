@@ -179,9 +179,9 @@ Windows; on Linux, never), audio by ear, Linux outside WSL2, *Always show* /
   (`985a00c`). The `0.3.0-test.2` packages from that commit were installed and started on both systems.
 - The owner used the Windows test build 1 of 0.3.0 and reported that it works. No one has reported testing the Linux build yet.
 - ~~Known and not investigated: a possible unexpected close on an i5-7300 laptop with Intel HD 620 graphics.~~ Found and fixed
-  in ANGLE; see "Unreleased — ANGLE input-layout crash" below.
+  in ANGLE; see "0.3.1 — ANGLE input-layout crash" below.
 
-## Unreleased — personal paths removed (2026-12-17)
+## 0.3.1 — personal paths removed (2026-12-17)
 
 Same PC: Windows 11 with the RTX 3060 and WSL2 Ubuntu 24.04 (WSLg, `SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12`). The
 game was started from the final packages, built from `17fa2fe`, with a copy of the owner's save (4,910 coins, 77 %).
@@ -205,7 +205,7 @@ the real window (`PrintWindow`), in `<dev>\qa-cleanup\`.
 Not tested with these builds: physical gamepad, audio by ear, a whole scene from start to finish, native Linux, and the
 NVIDIA GPU on Linux.
 
-## Unreleased — ANGLE input-layout crash on Intel HD 620 (2026-12-18)
+## 0.3.1 — ANGLE input-layout crash on Intel HD 620 (2026-12-18)
 
 A different PC: laptop with an Intel Core i5-7300U and **Intel HD Graphics 620** (driver 27.20.100.9664), **Windows 10 Pro**
 22H2. Input was the `tools/qa/qa_lib.ps1` helpers (real Windows keyboard and mouse events: WASD + arrows, right click,
@@ -228,3 +228,100 @@ NOT TESTED: a person playing on this PC with the branch build, a whole scene fro
 patched ANGLE, Vulkan backend, packaging (`tools/package.ps1`) and Linux: the Linux build was not compiled (its only change is
 a `RelaunchSelf()` stub that returns false; Linux does not use ANGLE).
 
+
+## 0.3.1 — macOS arm64, phase 1 (2026-12-18)
+
+Machine: Mac with an **Apple M4 Pro**, 24 GB, **macOS 15.8.3** (24H241), Command Line Tools only (Apple Clang 17).
+CMake 4.5.1, Ninja 1.13 and pkgconf 2.4 from pip in a venv, vcpkg at the `builtin-baseline` commit. Branch
+`feature/macos`. Game data: the owner's 1.5.3 APK (306 MB, SHA-256 `46412b89…b325`), read only, installed into scratch
+`ZOMBIEWOOD_HOME` folders outside the repository. Nobody sat at the machine: every run used `--hidden` (the window exists
+but is not shown) and no input was sent.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `cmake --preset mac-release` / `mac-debug` from scratch (vcpkg builds SDL2, ANGLE `metal`, zlib, boost) | ✅ | ~3–6 min per configure; no errors |
+| Build `mac-release` and `mac-debug` | ✅ | no errors; one linker warning about duplicate static libraries |
+| `ctest --preset mac-release` | ✅ 8/8 | `loader`, `cpu` (now 60 checks, including the new mixed-permission page test), `hle_libc`, `hle_gles` (77/77 on an ANGLE Metal pbuffer), `hle_audio` (32 checks, SDL CoreAudio device opened), `jni`, `installer`, `core_and_cpu_deps`; also with `ZW_GAMEDATA` pointing at the installed data |
+| `ctest --preset mac-debug` | ✅ 8/8 | |
+| `zw_test_cpu`, `zw_test_jni` with `ZW_FASTMEM=0` | ✅ | 60/60 and 63/63 checks |
+| Guest fault through fastmem | ✅ | `cpu` test: a guest write to `0x8` ends in a `GuestFault` with the dump (dynarmic's Mach handler → memory callback); the log shows `pagina host = 16 KiB` |
+| `--install=<apk> --install-only --hidden` | ✅ | 13 files in 1.2 s; `install.json`: `libZombieWood.so` `2855ed9f…fa967c`, both OBB hashes, `version_ok: true`, 0 warnings; checked again with `shasum -a 256` |
+| `--load-only` on the installed `libZombieWood.so` | ✅ | 552 constructors in 91 ms, `JNI_OnLoad` → `0x10004`, 0 imports without a handler, `resultado: OK` |
+| Game, `--hidden --frames=2400 --shot-every=400` | ✅ | ANGLE `Metal Renderer: Apple M4 Pro`, GL ES 3.0; 18 guest threads; **60 fps** after the first second (step 6.5–6.9 ms); saves written and backed up; exit code 0. The PNG screenshots (frames 800 and 2400, kept outside the repo) show the tutorial of a new game drawn correctly, with the dialog box and the HUD |
+| Game with `ZW_FASTMEM=0 --no-audio`, 900 frames | ✅ | 60 fps, exit code 0 |
+
+NOT TESTED: a visible window and a person playing (keyboard, mouse, F1 menu, fullscreen, Retina scaling), a gamepad,
+audio by ear (the device was open at 172 KB/s; one underrun at startup), the `osascript` file dialog, the crash report
+(`platform_mac.cpp`), the update notice over `curl`, `OpenFolder`, a whole scene, saves moved from Windows/Linux.
+Windows and Linux were **not built** in this round (no machine for them): their CMake and code paths are meant to be
+unchanged (the new code is behind `APPLE`/`__APPLE__` or only runs when the host page is larger than 4 KiB), but that is
+not verified. Note: one early run without `--hidden` failed to load ANGLE and left SDL's error dialog open on the screen
+for about 4.5 minutes; fixed since (see `docs/MACOS.md`, "Running").
+
+## 0.3.1 — macOS: owner's test of the phase 1 build (2026-12-18)
+
+Reported by the owner: on the same Mac (Apple M4 Pro, macOS 15.8), with the phase 1 `mac-release` build from the build
+tree, he **played the game with the window visible and everything worked**. No further details were given, so a
+gamepad, audio by ear and a whole scene remain unconfirmed on macOS.
+
+## 0.3.1 — macOS phase 2: `.app`, signature, package, videos (2026-12-18)
+
+Same Mac (Apple M4 Pro, 24 GB, macOS 15.8.3), Command Line Tools only, branch `feature/macos`. Game data: the owner's
+1.5.3 APK, read only, installed into scratch `ZOMBIEWOOD_HOME` folders outside the repository (never the owner's real
+`~/Library/Application Support/Zombiewood`). No person at the machine; no input was sent. Runs with a visible window used
+`--frames` (the game closes itself), a 90–120 s watchdog, and `volume`/`video_volume` set to 0 in the scratch
+`zombiewood.json`; no Zombiewood process was left running after any run.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `ctest --preset mac-release` and `mac-debug` | ✅ 8/8 each | also as part of `tools/package-macos.sh --clean` |
+| `tools/package-macos.sh --clean` | ✅ | configure from scratch (vcpkg binary cache warm) + build + ctest + bundle + signature + zip in 77 s; `Zombiewood-macOS-arm64-0.3.0.zip`, 4.7 MB, `shasum -a 256 -c` OK |
+| Package checks | ✅ | a fake `.obb` placed in the bundle makes the script fail; a staging folder with `saves/` is refused; only `@executable_path`/`@loader_path` rpaths in the binaries. **Correction (review, same day):** the "no machine path" check never fired (see the review section below), so this row did not prove the binaries were free of `/Users/` |
+| Bundle | ✅ | `Info.plist` passes `plutil -lint`, version 0.3.0; `Zombiewood.icns` generated (generic icon: no `resources/zombiewood.ico` on this machine); ANGLE in `Contents/Frameworks`; `gamecontrollerdb.txt` (325 macOS entries) and 8 license files in `Contents/Resources` |
+| Signature | ✅ | `codesign --verify --strict --deep` OK; `flags=0x10002(adhoc,runtime)`; entitlements `allow-jit` + `disable-library-validation`. `spctl -a` says *rejected*, as expected for ad hoc (not notarized) |
+| Entitlements needed | ✅ | hardened runtime with only `allow-jit`: dyld refuses ANGLE ("different Team IDs"). With only `disable-library-validation`: the process dies with `SIGTRAP` (exit 133) when the JIT starts. With both: the game runs |
+| Zip unpacked into a new folder → `--install=<apk> --install-only --hidden` | ✅ | 13 files in 1.2 s, 0 warnings |
+| Same app launched through LaunchServices (`open -n --env ZOMBIEWOOD_HOME=… Zombiewood.app --args --frames=900`), window visible | ✅ | ANGLE Metal on the M4 Pro; logo and intro videos played; then 60 fps; screenshot at frame 900 shows the tutorial drawn correctly; exit code 0 |
+| Videos (AVFoundation) | ✅ decoding and timing | `logo_hd.mp4` 1136×640: 282 frames in 11.5 s; `intro_hd.mp4` 1280×720: 898 frames in 30.0 s; 0 audio dropouts; audio device 44.1 kHz stereo. The video image itself was **not seen** (no screenshot of video frames; nobody watching) and the sound was muted |
+| Menu language without `LANG` | ✅ | `-AppleLanguages (es-ES)` with `LANG`/`LC_*` unset → `idioma del menu: es`; with this Mac's own preferences (en-US first) → `en`; with `LANG=es_ES.UTF-8` → `es` |
+| Signed app from the build tree, `--hidden --frames=900` | ✅ | intro video, 60 fps, exit 0 |
+| Final zip (after the fix below), unpacked, install + 600 frames | ✅ | checksum and signature OK, 13 files installed, 60 fps, exit 0 |
+
+Found and fixed during this round: the first `package-macos.sh` run let ctest write its logs into the default
+`~/Library/Application Support/Zombiewood` (the tests ran without `ZOMBIEWOOD_HOME`). The folder only held those test logs
+and was deleted; the script now runs ctest with `ZOMBIEWOOD_HOME=<build>/test-home`.
+
+NOT TESTED: a person opening the downloaded zip (quarantine + *Open Anyway*: the zip was never downloaded through a
+browser, so it had no quarantine flag), the `NSOpenPanel` dialog (nobody to click it), playing with keyboard/mouse/gamepad
+on the `.app`, the video image and sound, fullscreen and Retina behavior of the `.app`, the art icon (no
+`resources/zombiewood.ico` here), `mac-debug` packaging, other Macs or macOS 13/14. **Windows and Linux were not built**:
+the changes outside `APPLE`/`__APPLE__` blocks were reviewed by reading them (CMake ANGLE copy step, `saves.cpp` cast,
+`core/platform.cpp`, `cpu.cpp`, `guest_memory.cpp`, `i18n.cpp`, `settings.cpp`), but that is not a build.
+
+## 0.3.1 — macOS: owner's test of the `.app` (2026-12-18)
+
+Reported by the owner: he opened the phase 2 `Zombiewood.app` with a double click on the same Mac (Apple M4 Pro,
+macOS 15.8) and **everything worked**. No further details were given. Windows and Linux builds of this version are built
+and tested by the owner separately; their results are not recorded here.
+
+## 0.3.1 — macOS: fixes from the independent review (2026-12-18)
+
+Apple M4 Pro, macOS 15.8, same scratch-folder rules as above (the owner's `~/Library/Application Support/Zombiewood` was
+not used). Windows and Linux: **NOT TESTED** here; the owner builds and tests them separately and will complete this.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| Machine-path check in `tools/package-macos.sh` | ✅ fixed | the old `strings \| grep -q` under `pipefail` exited with status 141/0 on the 0.3.1 binary that contained `/Users/<user>/zw/build/mac-debug/_deps/imgui_src-src/imgui_demo.cpp`, so it never fired. The new check writes `strings` to a file and greps it; on that same binary it prints the path and fires. The script's `self_test` (on every run, `--self-test` alone) checks it fires on a file holding `/Users/someone/…` and stays quiet on a clean one. The rpath and entitlement checks no longer use pipes either |
+| Leaked path in the release binary | ✅ fixed | it came from `FETCHCONTENT_SOURCE_DIR_IMGUI_SRC` pointing outside the build dir (the previous build worked around having no network). macOS now adds `-ffile-prefix-map` for the source dir, the build dir and every `FETCHCONTENT_SOURCE_DIR_<DEP>`. A release build with both overrides set outside the build dir now names `_deps/imgui_src-src/imgui_demo.cpp`, with 0 `/Users/` strings and 0 user-name strings |
+| `tools/package-macos.sh --clean` | ✅ | GitHub was reachable this time, so a true from-scratch build was run (FetchContent downloaded imgui and dynarmic, no overrides in the cache); self-test passed, ctest 8/8, `Zombiewood-macOS-arm64-0.3.1.zip`, `shasum -a 256 -c` OK |
+| `strings -a` of the packaged executable and both ANGLE dylibs, by hand | ✅ | 0 lines with `/Users/` and 0 with the user name in each of the 3 files |
+| Stack guard on 16 KiB host pages | ✅ | the guard under each guest thread stack is now `max(4 KiB, HostPageSize())`, host-page aligned. New `cpu` test: the stack base is host-page aligned, the guard pages are unmapped, and a guest read of the guard through fastmem ends in a `GuestFault`. With the old `cpu.cpp` the same test fails on both checks (the read did not fault) |
+| `Protect(kProtNone)` / `Map` zeroing on 16 KiB hosts | ✅ | new `cpu` test lines: a whole host page set to `kProtNone` and mapped again comes back zeroed; remapping one 4 KiB page in a live host page zeroes that page and keeps its neighbour |
+| `ctest` `mac-release` and `mac-debug` | ✅ 8/8 each | |
+| Regenerated zip unpacked into a new folder, `--install-only`, then `open -n --env ZOMBIEWOOD_HOME=… Zombiewood.app --args --frames=2400` | ✅ | signature OK; install exit 0; window visible, intro video 898 frames in 30.0 s with 0 audio dropouts, then 60 fps; a screenshot at about 50 s showed the tutorial scene drawn correctly (deleted afterwards: it also showed the rest of the desktop); exits by itself after 2400 frames, no process left. Volume muted, no input sent |
+| `SIGTRAP` in the crash report | ⚠️ compiled only | added to the signal list; no crash was provoked |
+
+NOT TESTED: a person playing the regenerated `.app`, and anything already listed as not tested above. Windows and Linux
+builds of these changes: **NOT TESTED** here (the owner will complete them). Outside `APPLE` blocks the changes are
+`GuestMemory::HostPageSize()` and code that only runs with host pages larger than 4 KiB, or that gives the same 4 KiB
+guard as before.

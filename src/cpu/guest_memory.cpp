@@ -4,6 +4,7 @@
 #include <windows.h>
 #else
 #include <sys/mman.h>
+#include <unistd.h>
 
 #include <cerrno>
 #include <cstring>
@@ -58,6 +59,22 @@ ZoneAlloc g_zones[4] = {
 
 gsize PageUp(gsize v) { return (v + kPage - 1) & ~(kPage - 1); }
 
+// Pagina del host. Windows x64 y Linux x86_64: 4 KiB, igual que la del guest (cada pagina guest es una pagina host y el
+// host aplica los permisos tal cual). macOS en Apple Silicon: 16 KiB. Ahi los permisos se siguen llevando a 4 KiB en
+// software (g_page_prot / g_page_table, que es lo que ven los callbacks de dynarmic y IsMapped/ProtOf) y cada pagina
+// host recibe la UNION de los permisos de sus 4 paginas guest: un acceso valido nunca falla, a cambio de que un acceso
+// invalido dentro de una pagina host compartida (p. ej. escribir en .rodata si comparte 16 KiB con .data) no se detecte.
+// Ver docs/CONTRACTS.md §1.2.
+gaddr g_host_page = kPage;
+bool HostPageIsGuestPage() { return g_host_page == kPage; }
+std::uint64_t HostDown(std::uint64_t a) { return a & ~std::uint64_t(g_host_page - 1); }
+std::uint64_t HostUp(std::uint64_t a) { return (a + g_host_page - 1) & ~std::uint64_t(g_host_page - 1); }
+bool AnyGuestPageMapped(std::uint64_t start, std::uint64_t end) {
+  for (std::uint64_t p = start >> 12, e = end >> 12; p < e; ++p)
+    if (g_page_prot[p]) return true;
+  return false;
+}
+
 // --- paginas del host --------------------------------------------------------------------------
 // Windows: VirtualAlloc(MEM_RESERVE) + MEM_COMMIT/MEM_DECOMMIT. Linux: mmap(PROT_NONE, MAP_NORESERVE) +
 // mprotect para "comprometer" y madvise(MADV_DONTNEED) + PROT_NONE para liberar (las paginas vuelven a cero).
@@ -92,18 +109,81 @@ void* HostAllocRw(std::size_t len) {
 }
 bool HostCommitRw(void* p, std::size_t len) { return mprotect(p, len, PROT_READ | PROT_WRITE) == 0; }
 bool HostProtect(void* p, std::size_t len, Prot prot) { return mprotect(p, len, HostProt(prot)) == 0; }
+#ifdef __APPLE__
+// macOS: MADV_DONTNEED no garantiza que una pagina anonima vuelva a leerse a cero; un mmap MAP_FIXED encima la sustituye
+// por paginas nuevas (a cero) y devuelve la memoria, sin salir de la reserva.
+void HostDecommit(void* p, std::size_t len) {
+  if (mmap(p, len, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0) == MAP_FAILED) {
+    madvise(p, len, MADV_DONTNEED);
+    mprotect(p, len, PROT_NONE);
+  }
+}
+#else
 void HostDecommit(void* p, std::size_t len) {
   madvise(p, len, MADV_DONTNEED);
   mprotect(p, len, PROT_NONE);
 }
+#endif
 unsigned long HostLastError() { return static_cast<unsigned long>(errno); }
 #endif
+
+// Solo con paginas host > 4 KiB: aplica a cada pagina host de [hs, he) la union de los permisos de sus paginas guest,
+// agrupando tramos consecutivos con el mismo permiso host. Si decommit_empty, las paginas host sin ninguna pagina guest
+// mapeada se liberan (vuelven a cero); si no, solo se dejan inaccesibles.
+void ApplyHostUnion(std::uint64_t hs, std::uint64_t he, bool decommit_empty) {
+  // 0 = vacia (liberar), 1 = sin acceso, 2 = solo lectura, 3 = lectura/escritura
+  auto cls = [](std::uint64_t hp) {
+    std::uint8_t u = 0;
+    for (std::uint64_t p = hp >> 12, e = (hp + g_host_page) >> 12; p < e; ++p) u |= g_page_prot[p];
+    if (u & kProtWrite) return 3;
+    if (u & (kProtRead | kProtExec)) return 2;
+    return u ? 1 : 0;
+  };
+  std::uint64_t run = hs;
+  int run_cls = -1;
+  for (std::uint64_t hp = hs;; hp += g_host_page) {
+    const int c = hp < he ? cls(hp) : -1;
+    if (c != run_cls) {
+      if (run_cls >= 0 && hp > run) {
+        void* p = g_membase + run;
+        const auto len = static_cast<std::size_t>(hp - run);
+        if (run_cls == 0 && decommit_empty) HostDecommit(p, len);
+        else HostProtect(p, len, run_cls == 3 ? kProtRW : run_cls == 2 ? kProtRead : kProtNone);
+      }
+      run = hp;
+      run_cls = c;
+    }
+    if (hp >= he) break;
+  }
+}
 
 bool MapLocked(gaddr addr, gsize size, Prot prot) {
   const gaddr start = addr & ~(kPage - 1);
   const std::uint64_t end64 = (std::uint64_t(addr) + size + kPage - 1) & ~std::uint64_t(kPage - 1);
   if (size == 0 || end64 > kSpace) return false;
   const std::size_t len = static_cast<std::size_t>(end64 - start);
+  if (!HostPageIsGuestPage()) {
+    // Paginas host mayores: se confirman enteras. Si alguna pagina guest de esas paginas host ya estaba mapeada, la
+    // pagina host ya existia y puede tener datos viejos (de lo que se mapeo antes): el rango nuevo se pone a cero.
+    const std::uint64_t hs = HostDown(start), he = HostUp(end64);
+    const bool host_live = AnyGuestPageMapped(hs, he);
+    if (!HostCommitRw(g_membase + hs, static_cast<std::size_t>(he - hs))) {
+      log::Error("GuestMemory::Map: commit(0x{:08x}, 0x{:x}) fallo ({})", hs, he - hs, HostLastError());
+      return false;
+    }
+    // Solo las paginas host que ya estaban vivas pueden tener datos viejos; las demas acaban de confirmarse a cero (y
+    // ponerlas a cero a mano comprometeria la RAM de mapeos grandes).
+    if (host_live) {
+      for (std::uint64_t hp = hs; hp < he; hp += g_host_page) {
+        if (!AnyGuestPageMapped(hp, hp + g_host_page)) continue;
+        const std::uint64_t a = std::max<std::uint64_t>(hp, start), b = std::min<std::uint64_t>(hp + g_host_page, end64);
+        std::memset(g_membase + a, 0, static_cast<std::size_t>(b - a));
+      }
+    }
+    SetPages(start, len, prot);
+    ApplyHostUnion(hs, he, false);
+    return true;
+  }
   bool was_mapped = false;
   for (std::uint64_t a = start; a < end64; a += kPage) was_mapped |= g_page_prot[a >> 12] != 0;
   if (!HostCommitRw(g_membase + start, len)) {
@@ -121,6 +201,12 @@ bool UnmapLocked(gaddr addr, gsize size) {
   const std::uint64_t end64 = (std::uint64_t(addr) + size + kPage - 1) & ~std::uint64_t(kPage - 1);
   if (size == 0 || end64 > kSpace) return false;
   const std::size_t len = static_cast<std::size_t>(end64 - start);
+  if (!HostPageIsGuestPage()) {
+    // Solo se liberan las paginas host que quedan sin ninguna pagina guest; las compartidas conservan la union.
+    SetPages(start, len, kProtNone);
+    ApplyHostUnion(HostDown(start), HostUp(end64), true);
+    return true;
+  }
   HostDecommit(g_membase + start, len);
   SetPages(start, len, kProtNone);
   return true;
@@ -202,7 +288,7 @@ bool Refill(int c) {
   gaddr base;
   {
     std::lock_guard lk(g_page_mu);
-    base = ZoneTake(g_zones[static_cast<int>(Zone::Heap)], chunk, kPage);
+    base = ZoneTake(g_zones[static_cast<int>(Zone::Heap)], chunk, std::max(kPage, g_host_page));
     if (!base || !MapLocked(base, chunk, kProtRW)) return false;
   }
   g_stats.bytes_mapped += chunk;
@@ -219,7 +305,7 @@ gaddr LargeAlloc(gsize size, gsize align) {
   const gsize len = PageUp(std::max<gsize>(size, 1));
   if (len < size) return 0;
   std::lock_guard lk(g_page_mu);
-  gaddr a = ZoneTake(g_zones[static_cast<int>(Zone::Heap)], len, std::max(align, kPage));
+  gaddr a = ZoneTake(g_zones[static_cast<int>(Zone::Heap)], len, std::max({align, kPage, g_host_page}));
   if (!a) return 0;
   if (!MapLocked(a, len, kProtRW)) {
     g_zones[static_cast<int>(Zone::Heap)].used_.erase(a);
@@ -233,6 +319,10 @@ gaddr LargeAlloc(gsize size, gsize align) {
 // ---------------------------------------------------------------------------
 bool GuestMemory::Init() {
   std::call_once(g_init_once, [] {
+#ifndef _WIN32
+    const long hp = sysconf(_SC_PAGESIZE);
+    if (hp > static_cast<long>(kPage) && hp <= 0x10000 && (hp & (hp - 1)) == 0) g_host_page = static_cast<gaddr>(hp);
+#endif
     // +64 KiB de margen para que un acceso que cruce el final de los 4 GiB caiga en zona reservada.
     void* p = HostReserve(kSpace + 0x10000);
     if (!p) {
@@ -244,7 +334,7 @@ bool GuestMemory::Init() {
     for (auto& z : g_zones) z.free_[z.begin] = z.end - z.begin;
     internal::g_page_table = static_cast<std::uint8_t**>(HostAllocRw((1u << 20) * sizeof(std::uint8_t*)));
     g_init_ok = internal::g_page_prot != nullptr && internal::g_page_table != nullptr;
-    log::Debug("GuestMemory: base host = {}", static_cast<void*>(g_membase));
+    log::Debug("GuestMemory: base host = {}, pagina host = {} KiB", static_cast<void*>(g_membase), g_host_page >> 10);
   });
   return g_init_ok;
 }
@@ -262,6 +352,9 @@ gaddr GuestMemory::MapAnywhere(Zone zone, gsize size, Prot prot, std::string_vie
   const gsize len = PageUp(size);
   if (len < size) return 0;
   if (align < kPage) align = kPage;
+  // Con paginas host mayores, cada reserva empieza en su propia pagina host: dos reservas distintas no comparten
+  // permisos host y liberar una puede devolver sus paginas host enteras.
+  if (align < g_host_page) align = g_host_page;
   std::lock_guard lk(g_page_mu);
   auto& z = g_zones[static_cast<int>(zone)];
   gaddr a = ZoneTake(z, len, align);
@@ -301,6 +394,12 @@ bool GuestMemory::Protect(gaddr addr, gsize size, Prot prot) {
   if (end64 > kSpace) return false;
   for (std::uint64_t a = start; a < end64; a += kPage)
     if (!g_page_prot[a >> 12] && prot != kProtNone) return false;  // no mapeado
+  if (!HostPageIsGuestPage()) {
+    SetPages(start, static_cast<std::size_t>(end64 - start), prot);
+    // Una pagina host que se queda sin paginas guest vivas (p. ej. una guarda kProtNone) se libera: no conserva datos.
+    ApplyHostUnion(HostDown(start), HostUp(end64), true);
+    return true;
+  }
   if (!HostProtect(g_membase + start, static_cast<std::size_t>(end64 - start), prot)) return false;
   // kProtNone sobre una pagina mapeada la deja como guarda: sigue "reservada" pero inaccesible.
   SetPages(start, static_cast<std::size_t>(end64 - start), prot);
@@ -316,6 +415,8 @@ bool GuestMemory::IsMapped(gaddr addr, gsize size) {
     if (!g_page_prot[p]) return false;
   return true;
 }
+
+gsize GuestMemory::HostPageSize() { return g_host_page; }
 
 Prot GuestMemory::ProtOf(gaddr addr) { return g_init_ok ? static_cast<Prot>(g_page_prot[addr >> 12]) : kProtNone; }
 

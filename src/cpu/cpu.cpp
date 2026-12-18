@@ -6,9 +6,9 @@
 #include <intrin.h>
 #else
 #include <signal.h>
-#include <ucontext.h>
 #endif
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +19,7 @@
 #include <thread>
 
 #include "core/log.h"
+#include "core/platform.h"
 #include "cpu/hle.h"
 #include "cpu/internal.h"
 #include "dynarmic/interface/A32/a32.h"
@@ -352,15 +353,17 @@ void InstallHostCrashLogger() {
   if (EnvFlag("ZW_DEBUG_VEH", false)) AddVectoredExceptionHandler(1, DebugVeh);
 }
 #else
-// Linux: manejador de SIGSEGV/SIGBUS. Se instala ANTES de crear el primer Jit: dynarmic registra entonces el suyo
-// (fastmem, exception_handler_posix.cpp) y, cuando el fallo no es de codigo JIT, llama al que habia antes, es decir
-// a este; este registra el fallo y cede al anterior (el informe de cierre del frontend) o a la accion por defecto.
+// Linux / macOS: manejador de SIGSEGV/SIGBUS. Se instala ANTES de crear el primer Jit.
+//  - Linux (backend x64): dynarmic registra entonces el suyo (fastmem, exception_handler_posix.cpp) y, cuando el fallo
+//    no es de codigo JIT, llama al que habia antes, es decir a este.
+//  - macOS (backend arm64): dynarmic no usa senales sino un puerto de excepciones Mach (exception_handler_macos.cpp)
+//    que ve el fallo antes que el kernel lo convierta en senal; si no es de codigo JIT responde KERN_FAILURE y el
+//    kernel entrega entonces SIGSEGV/SIGBUS, que llega aqui. Por eso este manejador no tiene que encadenar con dynarmic.
+// En ambos casos este registra el fallo y cede al anterior (el informe de cierre del frontend) o a la accion por defecto.
 struct sigaction g_prev_segv {}, g_prev_bus {};
 
 void HostCrashSignal(int sig, siginfo_t* info, void* raw) {
-  const auto* uc = static_cast<const ucontext_t*>(raw);
-  const void* rip = uc ? reinterpret_cast<const void*>(uc->uc_mcontext.gregs[REG_RIP]) : nullptr;
-  LogHostAccessViolation(info ? info->si_addr : nullptr, rip);
+  LogHostAccessViolation(info ? info->si_addr : nullptr, plat::SignalContextPc(raw));
   const struct sigaction& prev = sig == SIGBUS ? g_prev_bus : g_prev_segv;
   if (prev.sa_flags & SA_SIGINFO) {
     if (prev.sa_sigaction) {
@@ -473,16 +476,20 @@ Cpu* detail::CpuImpl::Create(gsize stack_size, std::string name) {
   if (stack_size == 0) stack_size = threads::kDefaultStackSize;
   if (stack_size < threads::kMinStackSize) stack_size = threads::kMinStackSize;
   stack_size = (stack_size + 0xFFF) & ~0xFFFu;
-  I.stack_map_size = stack_size + GuestMemory::kPageSize;  // + pagina de guarda
-  I.stack_map = GuestMemory::MapAnywhere(Zone::Stacks, I.stack_map_size, kProtRW, "stack");
+  // Pagina de guarda debajo de la pila. Con paginas host mayores de 4 KiB (macOS arm64: 16 KiB) la guarda ocupa una
+  // pagina host entera y alineada: si compartiera pagina host con la pila o con la reserva anterior, el acceso rapido
+  // (fastmem) no fallaria al desbordar y escribiria en esa reserva. En hosts de 4 KiB no cambia nada.
+  const gsize guard = std::max<gsize>(GuestMemory::kPageSize, GuestMemory::HostPageSize());
+  I.stack_map_size = stack_size + guard;
+  I.stack_map = GuestMemory::MapAnywhere(Zone::Stacks, I.stack_map_size, kProtRW, "stack", guard);
   I.tls_map = GuestMemory::MapAnywhere(Zone::Stacks, GuestMemory::kPageSize, kProtRW, "tls");
   if (!I.stack_map || !I.tls_map) {
     log::Error("Cpu: sin memoria para la pila/TLS del hilo");
     Destroy(c);
     return nullptr;
   }
-  GuestMemory::Protect(I.stack_map, GuestMemory::kPageSize, kProtNone);
-  c->stack_base_ = I.stack_map + GuestMemory::kPageSize;
+  GuestMemory::Protect(I.stack_map, guard, kProtNone);
+  c->stack_base_ = I.stack_map + guard;
   c->stack_size_ = stack_size;
   c->tls_ = I.tls_map;
   c->errno_addr_ = I.tls_map + 8;  // TLS_SLOT_ERRNO

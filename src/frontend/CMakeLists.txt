@@ -1,5 +1,5 @@
 # Codigo comun + una implementacion por plataforma de platform.h (dialogos, informe de cierre, icono/cursor
-# incrustados) y de video.h (Media Foundation en Windows; en Linux los videos se saltan).
+# incrustados) y de video.h (Media Foundation en Windows, AVFoundation en macOS; en Linux los videos se saltan).
 add_library(zw_frontend STATIC window.cpp game.cpp input.cpp png.cpp
                                settings.cpp setup.cpp menu.cpp saves.cpp cursor.cpp i18n.cpp hud.cpp update_check.cpp)
 target_compile_definitions(zw_frontend PUBLIC ZW_VERSION="${PROJECT_VERSION}")
@@ -12,7 +12,15 @@ if(WIN32)
   # winhttp: aviso de version nueva (en Linux se usa el curl/wget del sistema, sin dependencias de build).
   target_link_libraries(zw_frontend PRIVATE mfplat mfreadwrite mfuuid ole32 comdlg32 dbghelp winhttp)
 else()
-  target_sources(zw_frontend PRIVATE video_linux.cpp platform_linux.cpp)
+  if(APPLE)
+    target_sources(zw_frontend PRIVATE video_mac.mm platform_mac.cpp dialog_mac.mm)
+    set_source_files_properties(video_mac.mm dialog_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(zw_frontend PRIVATE "-framework AppKit" "-framework AVFoundation" "-framework CoreMedia"
+                                              "-framework CoreVideo" "-framework CoreFoundation"
+                                              "-framework UniformTypeIdentifiers")
+  else()
+    target_sources(zw_frontend PRIVATE video_linux.cpp platform_linux.cpp)
+  endif()
   target_link_libraries(zw_frontend PRIVATE ${CMAKE_DL_LIBS})
 
   # Icono y cursor (arte opcional, no versionado) incrustados como datos: lo que en Windows hacen los .rc.
@@ -49,7 +57,42 @@ if(NOT WIN32)
   target_link_options(zombiewood PRIVATE -rdynamic)
   # Paquete .tar.gz: las bibliotecas empaquetadas (SDL2...) van en lib/ junto al binario. En el AppImage
   # linuxdeploy reescribe el RUNPATH a $ORIGIN/../lib.
-  set_target_properties(zombiewood PROPERTIES BUILD_RPATH "\$ORIGIN/lib")
+  if(APPLE)
+    # macOS: Zombiewood.app. ANGLE (libEGL/libGLESv2) va en Contents/Frameworks (abajo); SDL lo carga con dlopen
+    # (platform_mac.cpp le da la ruta). El icono se genera siempre desde el PNG de zw_embed: el del arte opcional
+    # resources/zombiewood.ico si existe, si no uno generico. Firma: tools/package-macos.sh.
+    set(_zw_icns "${CMAKE_CURRENT_BINARY_DIR}/Zombiewood.icns")
+    set(_zw_iconset "${CMAKE_CURRENT_BINARY_DIR}/Zombiewood.iconset")
+    add_custom_command(OUTPUT "${_zw_icns}"
+      COMMAND ${CMAKE_COMMAND} -E rm -rf "${_zw_iconset}"
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${_zw_iconset}"
+      COMMAND sips -z 16 16 "${ZW_ICON_PNG}" --out "${_zw_iconset}/icon_16x16.png" > /dev/null
+      COMMAND sips -z 32 32 "${ZW_ICON_PNG}" --out "${_zw_iconset}/icon_16x16@2x.png" > /dev/null
+      COMMAND sips -z 32 32 "${ZW_ICON_PNG}" --out "${_zw_iconset}/icon_32x32.png" > /dev/null
+      COMMAND sips -z 64 64 "${ZW_ICON_PNG}" --out "${_zw_iconset}/icon_32x32@2x.png" > /dev/null
+      COMMAND sips -z 128 128 "${ZW_ICON_PNG}" --out "${_zw_iconset}/icon_128x128.png" > /dev/null
+      COMMAND sips -z 256 256 "${ZW_ICON_PNG}" --out "${_zw_iconset}/icon_128x128@2x.png" > /dev/null
+      COMMAND sips -z 256 256 "${ZW_ICON_PNG}" --out "${_zw_iconset}/icon_256x256.png" > /dev/null
+      COMMAND iconutil -c icns "${_zw_iconset}" -o "${_zw_icns}"
+      DEPENDS "${ZW_ICON_PNG}"
+      COMMENT "Generando Zombiewood.icns")
+    target_sources(zombiewood PRIVATE "${_zw_icns}")
+    set_source_files_properties("${_zw_icns}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(zombiewood PROPERTIES
+      MACOSX_BUNDLE TRUE
+      OUTPUT_NAME Zombiewood
+      MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/cmake/macos/Info.plist.in"
+      # Solo este rpath (sin las rutas absolutas de vcpkg que CMake anade en build): el binario no debe llevar la
+      # ruta de quien compila, y el .app tiene que funcionar movido a cualquier carpeta.
+      BUILD_WITH_INSTALL_RPATH TRUE
+      INSTALL_RPATH "@executable_path/../Frameworks")
+    add_custom_command(TARGET zombiewood POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/tools/package/gamecontrollerdb-macos.txt"
+              "$<TARGET_BUNDLE_CONTENT_DIR:zombiewood>/Resources/gamecontrollerdb.txt"
+      COMMENT "Copiando gamecontrollerdb.txt (entradas de macOS) al bundle")
+  else()
+    set_target_properties(zombiewood PROPERTIES BUILD_RPATH "\$ORIGIN/lib")
+  endif()
   # Release empaquetado (tools/package-linux.sh): libstdc++/libgcc estaticos, para depender solo de glibc.
   option(ZW_STATIC_CXX_RUNTIME "Enlazar libstdc++ y libgcc estaticamente (paquetes de release)" OFF)
   if(ZW_STATIC_CXX_RUNTIME)
@@ -82,11 +125,12 @@ if(TARGET SDL2::SDL2main)
   target_link_libraries(zombiewood PRIVATE SDL2::SDL2main)
 endif()
 
-if(NOT WIN32)
-  return()  # lo que sigue (copiar las DLL de ANGLE) es solo para Windows
+if(NOT WIN32 AND NOT APPLE)
+  return()  # lo que sigue (copiar las bibliotecas de ANGLE) es solo para Windows y macOS
 endif()
 
-# ANGLE: copiar libEGL.dll / libGLESv2.dll junto al exe (cargados en runtime por SDL como driver GLES).
+# ANGLE: copiar libEGL / libGLESv2 (.dll en Windows, .dylib en macOS) junto al exe (cargados en runtime por SDL como
+# driver GLES).
 foreach(_t libEGL libGLESv2)
   set(_loc "")
   foreach(_prop IMPORTED_LOCATION_RELEASE IMPORTED_LOCATION_DEBUG IMPORTED_LOCATION)
@@ -102,10 +146,16 @@ endforeach()
 # El ANGLE de vcpkg importa z.dll (zlib release) tambien en debug.
 list(GET ZW_ANGLE_DLLS 0 _first)
 get_filename_component(_angle_bin "${_first}" DIRECTORY)
-if(EXISTS "${_angle_bin}/z.dll")
+if(WIN32 AND EXISTS "${_angle_bin}/z.dll")
   list(APPEND ZW_ANGLE_DLLS "${_angle_bin}/z.dll")
 endif()
 message(STATUS "ANGLE DLLs: ${ZW_ANGLE_DLLS}")
+if(APPLE)
+  set(_zw_angle_dest "$<TARGET_BUNDLE_CONTENT_DIR:zombiewood>/Frameworks")
+else()
+  set(_zw_angle_dest "$<TARGET_FILE_DIR:zombiewood>")
+endif()
 add_custom_command(TARGET zombiewood POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ZW_ANGLE_DLLS} "$<TARGET_FILE_DIR:zombiewood>"
-  COMMENT "Copiando ANGLE (libEGL/libGLESv2) junto al exe")
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${_zw_angle_dest}"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ZW_ANGLE_DLLS} "${_zw_angle_dest}"
+  COMMENT "Copiando ANGLE (libEGL/libGLESv2) junto al exe (macOS: Contents/Frameworks)")

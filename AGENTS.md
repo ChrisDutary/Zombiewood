@@ -1,6 +1,6 @@
 # Guide for coding agents
 
-Zombiewood is a native PC runtime (Windows x64, Linux x86_64) for an Android game. **This repository is only the
+Zombiewood is a native PC runtime (Windows x64, Linux x86_64, macOS on Apple Silicon) for an Android game. **This repository is only the
 runtime**: every user brings their own APK, and no game code or data is ever stored or published here.
 
 This file holds the rules and the map. Details live in the linked documents; if they disagree with the code, the code
@@ -30,6 +30,7 @@ window, the GL context, input (keyboard, mouse and gamepad become virtual touche
 |---|---|
 | Build, config keys, command line, packaging, publishing | [`docs/BUILD.md`](docs/BUILD.md) |
 | Anything on Linux, including troubleshooting | [`docs/LINUX.md`](docs/LINUX.md) |
+| Anything on macOS (Apple Silicon): build, `.app`, signing, first launch | [`docs/MACOS.md`](docs/MACOS.md) |
 | Change a module or its interface (HLE, CPU, JNI, GL, audio, frontend) | [`docs/CONTRACTS.md`](docs/CONTRACTS.md) |
 | How the game behaves: ABI, imports, startup order, files, input | [`docs/ANALYSIS.md`](docs/ANALYSIS.md) |
 | What has been tested and what has not | [`docs/QA.md`](docs/QA.md) |
@@ -39,14 +40,15 @@ window, the GL context, input (keyboard, mouse and gamepad become virtual touche
 
 ## Build, test, package
 
-| | Windows (shell with the MSVC environment) | Linux |
-|---|---|---|
-| Configure | `cmake --preset win-release` | `cmake --preset linux-release` |
-| Build | `cmake --build --preset win-release` | `cmake --build --preset linux-release` |
-| Test | `ctest --preset win-release` | `ctest --preset linux-release` |
-| Package | `pwsh tools\package.ps1 -Clean` | `tools/package-linux.sh --clean` |
+| | Windows (shell with the MSVC environment) | Linux | macOS (Apple Silicon) |
+|---|---|---|---|
+| Configure | `cmake --preset win-release` | `cmake --preset linux-release` | `cmake --preset mac-release` |
+| Build | `cmake --build --preset win-release` | `cmake --build --preset linux-release` | `cmake --build --preset mac-release` |
+| Test | `ctest --preset win-release` | `ctest --preset linux-release` | `ctest --preset mac-release` |
+| Package | `pwsh tools\package.ps1 -Clean` | `tools/package-linux.sh --clean` | `tools/package-macos.sh --clean` |
 
-Setup is in [BUILD.md](docs/BUILD.md#requirements) (Windows) and [its Linux section](docs/BUILD.md#linux-x86_64). The
+Setup is in [BUILD.md](docs/BUILD.md#requirements) (Windows), [its Linux section](docs/BUILD.md#linux-x86_64) and
+[MACOS.md](docs/MACOS.md#building). The `mac-*` presets need `VCPKG_ROOT` too and build in `$HOME/zw/build/`. The
 `win-*` presets and `tools/package.ps1` need `VCPKG_ROOT` and build in `../zombiewood-build/`, next to the repository.
 Put your own paths in `CMakeUserPresets.json` (ignored by git, see
 [BUILD.md](docs/BUILD.md#your-own-paths-cmakeuserpresetsjson)), never in versioned files. Build outside the repository.
@@ -75,10 +77,10 @@ Never force-push `main` or push directly to it. Do not create or change tags or 
 Follow [Publishing a release](docs/BUILD.md#publishing-a-release). In addition:
 
 - Set the SemVer version in `project(zombiewood VERSION …)` in `CMakeLists.txt`; packages and the update notice read it.
-- One GitHub release per version, for Windows and Linux together, marked as **pre-release**, with tag `vX.Y.Z`. Test
+- One GitHub release per version, for Windows, Linux and macOS together, marked as **pre-release**, with tag `vX.Y.Z`. Test
   builds must have `-test` in the tag, or the update notice offers them to every user.
-- Assets: `Zombiewood-Windows-x64-X.Y.Z.zip`, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` and
-  `Zombiewood-Linux-x86_64-X.Y.Z.tar.gz`, each with its `.sha256`.
+- Assets: `Zombiewood-Windows-x64-X.Y.Z.zip`, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage`,
+  `Zombiewood-Linux-x86_64-X.Y.Z.tar.gz` and `Zombiewood-macOS-arm64-X.Y.Z.zip`, each with its `.sha256`.
 - The notes say what changed, the known issues, and how to update on each system **without losing the saved game**.
 
 ## Fixed rules
@@ -93,9 +95,9 @@ Follow [Publishing a release](docs/BUILD.md#publishing-a-release). In addition:
   from the GL thread, between frames.
 - **UI text goes through i18n**: write `T("Spanish text")` and add the English entry in `src/frontend/i18n.cpp`. A
   missing entry silently shows Spanish, so check both languages.
-- **Keep platform code isolated**: prefer `src/core/platform.*` and `src/frontend/platform_{win,linux}.cpp` over new
-  `#ifdef _WIN32` blocks, and keep both systems building.
-- **Saves stay compatible** across versions and between Windows and Linux. Keep unknown keys in `zombiewood.json`.
+- **Keep platform code isolated**: prefer `src/core/platform.*` and `src/frontend/platform_{win,linux,mac}.cpp` (plus the
+  macOS `*_mac.mm` files) over new `#ifdef _WIN32` / `__APPLE__` blocks, and keep all three systems building.
+- **Saves stay compatible** across versions and between Windows, Linux and macOS. Keep unknown keys in `zombiewood.json`.
 - **Test with copies of saves**, never the originals: point `ZOMBIEWOOD_HOME` at a scratch folder. The `tools/qa/`
   scripts ignore that variable and require `-Qa`; phase 1 **deletes** that folder first, so never give it a real game folder.
 
@@ -112,9 +114,9 @@ Do not reopen these unless the owner asks:
 - No finger cursor.
 - The port's menu is in Spanish and English.
 - On-screen touch sticks are optional.
-- Windows and Linux ship in the same release.
+- Windows, Linux and macOS ship in the same release.
 
 ## Known limits
 
-See [QA.md](docs/QA.md) and [LINUX.md](docs/LINUX.md#known-limits) for the current list. If the window is black under
+See [QA.md](docs/QA.md), [LINUX.md](docs/LINUX.md#known-limits) and [MACOS.md](docs/MACOS.md#known-limits) for the current list. If the window is black under
 WSLg, run with `SDL_VIDEODRIVER=wayland` (see [troubleshooting](docs/LINUX.md#troubleshooting)).

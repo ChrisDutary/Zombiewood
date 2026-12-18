@@ -10,6 +10,9 @@
 #endif
 #include <windows.h>
 #endif
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
 namespace zw::i18n {
 namespace {
@@ -251,6 +254,19 @@ std::string SystemLanguage() {
 #else
   for (const char* var : {"LC_ALL", "LC_MESSAGES", "LANG"})
     if (const char* v = std::getenv(var); v && *v) return std::string_view(v).substr(0, 2) == "es" ? "es" : "en";
+#ifdef __APPLE__
+  // Abierto desde el Finder no hay LANG: el primer idioma preferido de Ajustes del Sistema ("es-ES", "en-US"...).
+  if (CFArrayRef langs = CFLocaleCopyPreferredLanguages()) {
+    std::string first;
+    if (CFArrayGetCount(langs) > 0) {
+      char buf[64] = {};
+      const auto s = static_cast<CFStringRef>(CFArrayGetValueAtIndex(langs, 0));
+      if (CFStringGetCString(s, buf, sizeof buf, kCFStringEncodingUTF8)) first = buf;
+    }
+    CFRelease(langs);
+    if (!first.empty()) return first.substr(0, 2) == "es" ? "es" : "en";
+  }
+#endif
   return "en";
 #endif
 }

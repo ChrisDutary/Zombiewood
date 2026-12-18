@@ -1,22 +1,48 @@
-# Changelog — Zombiewood for Windows and Linux
+# Changelog — Zombiewood for Windows, Linux and macOS
 
 Every improvement and change to the port is documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 Each version is published as a release on [GitHub](https://github.com/ChrisDutary/Zombiewood/releases) with the tag
-`vX.Y.Z` and its packages: `Zombiewood-Windows-x64-X.Y.Z.zip` (`Zombiewood-Win64-X.Y.Z.zip` up to 0.2.2) and, since
-0.3.0, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`.
+`vX.Y.Z` and its packages: `Zombiewood-Windows-x64-X.Y.Z.zip` (`Zombiewood-Win64-X.Y.Z.zip` up to 0.2.2), since
+0.3.0 `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`, and since 0.3.1 `Zombiewood-macOS-arm64-X.Y.Z.zip`.
 
 **Updating without losing your progress:** close the game and copy the contents of the new zip over your folder
 (replace files). The zip only contains the program; `saves/`, `data/` and `zombiewood.json` are never touched.
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-18
+
 ### Added
 - `AGENTS.md` (and `CLAUDE.md`, which points to it): guide for coding agents working on this repository.
 - `tools/package.ps1 -Preset`, to build with a preset from your own `CMakeUserPresets.json` (explained in
   [`docs/BUILD.md`](docs/BUILD.md#your-own-paths-cmakeuserpresetsjson)).
+- **macOS on Apple Silicon** (macOS 13.3+), shipped in the same release as Windows and Linux as
+  `Zombiewood-macOS-arm64-X.Y.Z.zip`. See [`docs/MACOS.md`](docs/MACOS.md).
+  - `mac-debug`/`mac-release` presets, vcpkg triplet `cmake/triplets/arm64-osx.cmake`, ANGLE on Metal, dynarmic's arm64
+    backend with its Mach exception handler for fastmem; `<home>` in `~/Library/Application Support/Zombiewood`.
+  - `Zombiewood.app`: `Info.plist` (version from `CMakeLists.txt`, games category, high DPI), `.icns` generated at build
+    time, ANGLE in `Contents/Frameworks`, macOS entries of `gamecontrollerdb.txt` and the licenses inside the bundle.
+  - `tools/package-macos.sh`: build, ctest, ad hoc signature with the hardened runtime (entitlements `allow-jit` and
+    `disable-library-validation`), zip and `.sha256`; it refuses game data and machine paths like the other scripts.
+    Its machine-path check (`/Users/`, home, user name, repository, build dir in the executable and the dylibs) runs
+    without pipes, which under `pipefail` made it never fire, and tests itself on every run (`--self-test` alone).
+  - On macOS `__FILE__` paths of `FETCHCONTENT_SOURCE_DIR_<DEP>` sources outside the build dir are trimmed too
+    (`-ffile-prefix-map`), so the binary does not carry paths of the machine that built it.
+  - The crash report also catches `SIGTRAP` (`__builtin_trap` on arm64).
+  - The game's videos play with AVFoundation, the APK is chosen with the native file dialog (`NSOpenPanel`), and the
+    menu language follows the macOS preferences when `LANG` is not set (opened from Finder).
 
 ### Changed
+- Guest memory works on hosts with 16 KiB pages: permissions are still kept per 4 KiB guest page and each host page
+  gets the union of its guest pages (documented in [`docs/CONTRACTS.md`](docs/CONTRACTS.md#12-pages)). Nothing changes
+  on Windows x64 or Linux x86_64, whose pages are 4 KiB.
+  - On those hosts the guard page under each guest thread stack covers a whole, aligned host page (16 KiB), so a stack
+    overflow faults instead of writing into the reservation below it; `GuestMemory::HostPageSize()` is new (compatible
+    addition). A host page left with no live guest page after `Protect(kProtNone)` is released (comes back zeroed), and
+    remapping a 4 KiB page inside a live host page only zeroes the host pages that were live, not the whole range.
+- The host crash logger in `cpu.cpp` reads the faulting PC through `zw::plat::SignalContextPc()` (new in
+  `core/platform.h`) instead of reading `REG_RIP` directly.
 - **No more paths from the original development PC** in the versioned files. The Windows presets take vcpkg from the
   `VCPKG_ROOT` environment variable and build in `../zombiewood-build/`, next to the repository; `tools/package.ps1` uses
   the same folder by default. The Linux presets are unchanged. Documents use placeholders such as `<dev>`.

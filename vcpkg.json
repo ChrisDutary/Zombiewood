@@ -3,7 +3,16 @@
   "builtin-baseline": "177e8175121536d414f405ed8b3099b325a42638",
   "dependencies": [
     "sdl2",
-    "angle",
+    {
+      "name": "angle",
+      "platform": "windows | osx",
+      "features": [
+        {
+          "name": "metal",
+          "platform": "osx"
+        }
+      ]
+    },
     "zlib",
     "nlohmann-json",
     "boost-icl",
