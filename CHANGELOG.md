@@ -11,6 +11,9 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
+### Changed
+- `docs/QA.md`: QA of the 0.3.1 Windows and Linux packages built from `aed2450`.
+
 ## [0.3.1] — 2026-12-18
 
 ### Added
