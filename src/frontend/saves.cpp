@@ -46,7 +46,7 @@ void Backup::Start(const fs::path& saves_dir, const fs::path& backup_dir, int ke
       if (!it->is_regular_file(ec)) continue;
       const fs::path rel = fs::relative(it->path(), saves_dir_, ec);
       State st;
-      st.seen = {it->file_size(ec), it->last_write_time(ec).time_since_epoch().count()};
+      st.seen = {it->file_size(ec), static_cast<long long>(it->last_write_time(ec).time_since_epoch().count())};
       fs::create_directories((backup_dir_ / "shadow" / rel).parent_path(), ec);
       if (fs::copy_file(it->path(), backup_dir_ / "shadow" / rel, fs::copy_options::overwrite_existing, ec)) {
         st.shadow = st.seen;
@@ -93,7 +93,7 @@ void Backup::PollLocked() {
   for (auto it = fs::recursive_directory_iterator(saves_dir_, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
     if (!it->is_regular_file(ec)) continue;
     const fs::path rel = fs::relative(it->path(), saves_dir_, ec);
-    const Stamp now{it->file_size(ec), it->last_write_time(ec).time_since_epoch().count()};
+    const Stamp now{it->file_size(ec), static_cast<long long>(it->last_write_time(ec).time_since_epoch().count())};
     State& st = files_[Rel(rel)];
     if (!(now == st.seen)) {
       st.seen = now;  // cambiando: esperar a que se estabilice
