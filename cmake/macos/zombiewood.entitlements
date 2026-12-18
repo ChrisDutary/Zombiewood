@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- dynarmic (oaknut) genera codigo en memoria MAP_JIT con pthread_jit_write_protect_np: con hardened runtime
+       hace falta este permiso, y solo este (ver docs/MACOS.md, "Signing"). -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+</dict>
+</plist>
