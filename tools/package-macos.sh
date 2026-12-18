@@ -54,7 +54,8 @@ if [ "$skip_build" -eq 0 ]; then
   cmake --build "$build_dir"
   if [ "$skip_tests" -eq 0 ]; then
     echo "== Tests (ctest)"
-    ctest --test-dir "$build_dir" --output-on-failure
+    # The tests write logs to <home>: keep them in the build tree, not in ~/Library/Application Support/Zombiewood.
+    ZOMBIEWOOD_HOME="$build_dir/test-home" ctest --test-dir "$build_dir" --output-on-failure
   fi
 fi
 app_src="$build_dir/src/frontend/Zombiewood.app"
