@@ -8,10 +8,11 @@
 # The app is signed ad hoc with the hardened runtime and cmake/macos/zombiewood.entitlements (there is no Apple
 # Developer ID, so it is not notarized; see docs/MACOS.md).
 #
-# Usage: tools/package-macos.sh [--clean] [--skip-build] [--skip-tests] [--dist-dir DIR] [--build-dir DIR]
+# Usage: tools/package-macos.sh [--clean] [--skip-build] [--skip-tests] [--self-test] [--dist-dir DIR] [--build-dir DIR]
 #   --clean       delete the build directory first (true from-scratch build; needs network for vcpkg and FetchContent)
 #   --skip-build  package what is already in the build directory
 #   --skip-tests  do not run ctest
+#   --self-test   only check that the machine-path check fires (it also runs before every package)
 # Defaults: build dir = $HOME/zw/build/mac-release (the preset's binaryDir), dist dir = $HOME/zw/dist.
 # Requirements: see docs/MACOS.md (Command Line Tools, cmake, ninja, pkg-config, VCPKG_ROOT).
 set -euo pipefail
@@ -19,15 +20,16 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build_dir="$HOME/zw/build/mac-release"
 dist_dir="$HOME/zw/dist"
-clean=0; skip_build=0; skip_tests=0
+clean=0; skip_build=0; skip_tests=0; self_test_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --clean) clean=1 ;;
     --skip-build) skip_build=1 ;;
     --skip-tests) skip_tests=1 ;;
+    --self-test) self_test_only=1 ;;
     --dist-dir) dist_dir="$2"; shift ;;
     --build-dir) build_dir="$2"; shift ;;
-    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -41,6 +43,27 @@ zipfile="$dist_dir/$name-$version.zip"
 stage="$dist_dir/$name"
 pkg_src="$root/tools/package"
 entitlements="$root/cmake/macos/zombiewood.entitlements"
+
+# Pipelines are avoided on purpose in the checks: with pipefail, `strings | grep -q` makes strings die of SIGPIPE when
+# grep stops early, and the `if` would read a match as "no match". Each step writes to a file in $tmp instead.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+# machine_paths <file>: prints the strings of <file> that name this machine (home, user, repo, build dir); status 0 if
+# there is any.
+machine_paths() {
+  strings -a "$1" > "$tmp/strings.txt"
+  grep -F -e "/Users/" -e "$HOME" -e "$root" -e "$build_dir" -e "$(id -un)" "$tmp/strings.txt"
+}
+# The check must fire on a file that contains a home path, and stay quiet on one that does not.
+self_test() {
+  printf 'padding\0/Users/someone/zw/build/src/x.cpp\0padding\0' > "$tmp/leak.bin"
+  printf 'padding\0src/frontend/x.cpp\0padding\0' > "$tmp/clean.bin"
+  machine_paths "$tmp/leak.bin" > /dev/null || { echo "self-test: the machine-path check did not fire" >&2; exit 1; }
+  if machine_paths "$tmp/clean.bin" > /dev/null; then echo "self-test: the machine-path check fired on a clean file" >&2; exit 1; fi
+  echo "self-test: the machine-path check fires on /Users/ and stays quiet on a clean file"
+}
+self_test
+[ "$self_test_only" -eq 1 ] && exit 0
 
 # ---- 1. Build ----
 if [ "$skip_build" -eq 0 ]; then
@@ -110,11 +133,13 @@ bad="$(find "$stage" -type f \( -iname '*.apk' -o -iname '*.obb' -o -iname '*.mp
 if [ -n "$bad" ]; then echo "The package contains game data or stray libraries:" >&2; echo "$bad" >&2; exit 1; fi
 machos=("$app/Contents/MacOS/Zombiewood" "$app"/Contents/Frameworks/*.dylib)
 for m in "${machos[@]}"; do
-  if strings -a "$m" | grep -F -q -e "$HOME" -e "$root" -e "$build_dir"; then
-    echo "$m contains a path of this machine ($HOME / build dir); the package would leak it" >&2; exit 1
+  if machine_paths "$m" >&2; then
+    echo "$m contains a path of this machine (lines above); the package would leak it" >&2; exit 1
   fi
-  if otool -l "$m" | awk '/cmd LC_RPATH/{r=1} r&&/ path /{print $2; r=0}' | grep -v -e '^@executable_path' -e '^@loader_path' | grep -q .; then
-    echo "$m has an absolute LC_RPATH:" >&2; otool -l "$m" | grep -A2 LC_RPATH >&2; exit 1
+  otool -l "$m" > "$tmp/otool.txt"
+  awk '/cmd LC_RPATH/{r=1} r&&/ path /{print $2; r=0}' "$tmp/otool.txt" > "$tmp/rpaths.txt"
+  if grep -v -e '^@executable_path' -e '^@loader_path' "$tmp/rpaths.txt" > /dev/null; then
+    echo "$m has an absolute LC_RPATH:" >&2; grep -A2 LC_RPATH "$tmp/otool.txt" >&2; exit 1
   fi
 done
 
@@ -125,7 +150,8 @@ for d in "$app"/Contents/Frameworks/*.dylib; do
 done
 codesign --force --sign - --options runtime --timestamp=none --entitlements "$entitlements" "$app"
 codesign --verify --strict --deep "$app"
-codesign -d --entitlements - "$app" 2>/dev/null | grep -q 'com.apple.security.cs.allow-jit' \
+codesign -d --entitlements - "$app" > "$tmp/entitlements.txt" 2>/dev/null
+grep -F 'com.apple.security.cs.allow-jit' "$tmp/entitlements.txt" > /dev/null \
   || { echo "the signature does not carry the allow-jit entitlement" >&2; exit 1; }
 
 # ---- 6. Zip (ditto keeps the signature and permissions) + checksum ----
