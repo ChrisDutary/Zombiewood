@@ -1,12 +1,13 @@
-# Zombiewood para Windows y Linux (port nativo)
+# Zombiewood para Windows, Linux y macOS (port nativo)
 
 [English](README.md) · **Español**
 
-Runtime para jugar **Zombiewood 1.5.3** (juego de Android, de Gameloft) de forma nativa en Windows 10/11 x64 y en Linux x86_64; este proyecto es **solo el entorno de ejecución**. Carga la biblioteca nativa del propio
+Runtime para jugar **Zombiewood 1.5.3** (juego de Android, de Gameloft) de forma nativa en Windows 10/11 x64, en Linux x86_64 y en macOS con Apple Silicon; este proyecto es **solo el entorno de ejecución**. Carga la biblioteca nativa del propio
 juego (`libZombieWood.so`, ARM de 32 bits) con un cargador ELF propio, la ejecuta con un recompilador JIT (dynarmic) y
 sustituye Android por Windows: libc/pthread de bionic, OpenGL ES 2 (ANGLE sobre Direct3D 11), audio (SDL2), JNI, vídeo
 (Media Foundation) y entrada (teclado, ratón, mando → toques virtuales sobre el HUD). La versión de Linux es el mismo
 runtime con el OpenGL ES del sistema (Mesa) en lugar de ANGLE y, por ahora, sin vídeos; ver [`docs/LINUX.md`](docs/LINUX.md).
+La versión de macOS usa ANGLE sobre Metal y AVFoundation para los vídeos; ver [`docs/MACOS.md`](docs/MACOS.md).
 
 > ## ⚠️ No incluye el juego
 > Este repositorio y los paquetes de descarga **no contienen datos del juego Zombiewood** (ni código, ni niveles, ni
@@ -21,7 +22,10 @@ Estado: jugable, a 60 fps en Windows (tutorial, menú de películas y la escena 
 carga; ver [`docs/QA.md`](docs/QA.md) para lo probado y lo no probado). Con la 0.3.0 se entró en la escena 4 y se jugó
 un momento, sin completarla; más allá de la primera, no hay registro de ninguna escena probada entera. Un mando físico
 (DualSense por USB) funcionó en Windows con la 0.2.2; ninguno se ha probado con la 0.3.0 ni en Linux. En Linux solo se
-ha ejecutado bajo WSL2, donde se vieron unos 20 fps en pantalla; un escritorio Linux nativo está sin probar. Sin
+ha ejecutado bajo WSL2, donde se vieron unos 20 fps en pantalla; un escritorio Linux nativo está sin probar. En macOS
+(Apple M4 Pro, macOS 15.8) el dueño jugó una build compilada desde el código con la ventana visible y funcionó; el `.app`
+empaquetado y firmado solo lo han ejecutado scripts por ahora, y allí no hay registro de mando, audio comprobado de oído
+ni escena completa. Sin
 conexión: los servidores de Gameloft ya no existen, así que tienda online, TapJoy, etc. no funcionan.
 
 > Desde la 0.3.0 el menú del port (F1) y el asistente están en **español e inglés** y siguen el idioma del sistema (se
@@ -37,12 +41,13 @@ Cada archivo tiene su `.sha256` al lado.
 | **Windows** 10/11 x64 | `Zombiewood-Windows-x64-<versión>.zip` | descomprime y ejecuta `zombiewood.exe`; ver [Instalación](#instalación) |
 | **Linux** x86_64 (glibc 2.38+) | `Zombiewood-Linux-x86_64-<versión>.AppImage` | un solo archivo: `chmod +x` y ejecutar; datos en `~/.local/share/zombiewood`; ver [Instalación en Linux](#instalación-en-linux) |
 | **Linux** x86_64 (glibc 2.38+) | `Zombiewood-Linux-x86_64-<versión>.tar.gz` | carpeta portable: los datos quedan junto al binario `zombiewood` |
+| **macOS** 13.3+ con Apple Silicon | `Zombiewood-macOS-arm64-<versión>.zip` | `Zombiewood.app`; datos en `~/Library/Application Support/Zombiewood`; ver [Instalación en macOS](#instalación-en-macos) |
 
 Ninguno incluye el juego: siempre necesitas tu propio APK.
 
 ## Requisitos
 
-Windows (para Linux ver [`docs/LINUX.md`](docs/LINUX.md)):
+Windows (para Linux ver [`docs/LINUX.md`](docs/LINUX.md), para macOS [`docs/MACOS.md`](docs/MACOS.md)):
 
 - Windows 10 u 11 de 64 bits.
 - GPU con Direct3D 11 (el backend por defecto); alternativamente OpenGL de escritorio.
@@ -96,6 +101,24 @@ instalados, escribe o pega la ruta del APK en el campo de texto) y luego **Jugar
 Guía completa, solución de problemas (FUSE, renderizado por software, WSL2) y detalles (en inglés):
 [`docs/LINUX.md`](docs/LINUX.md).
 
+### Instalación en macOS
+
+1. Descomprime `Zombiewood-macOS-arm64-<versión>.zip` y arrastra `Zombiewood.app` a *Aplicaciones* (o a cualquier
+   carpeta). Necesita un Mac con Apple Silicon (M1 o posterior) y macOS 13.3 o superior.
+2. **Primera vez:** la app está firmada *ad hoc* y Apple no la ha notarizado (hace falta una cuenta de desarrollador de
+   pago), así que macOS se niega a abrirla la primera vez. Haz doble clic una vez, ve a **Ajustes del Sistema →
+   Privacidad y seguridad** y pulsa **Abrir igualmente** junto a Zombiewood. En macOS 13 y 14 también puedes hacer
+   Control-clic en la app → **Abrir**. O, en Terminal: `xattr -dr com.apple.quarantine /Applications/Zombiewood.app`.
+   Después se abre con doble clic.
+3. Aparece el mismo asistente: **Elegir APK… (Enter)** abre el diálogo de archivos de macOS y luego **Jugar (Enter)**.
+
+- **Carpeta de datos:** `~/Library/Application Support/Zombiewood` (`data/`, `saves/`, `logs/`, `zombiewood.json`…);
+  `ZOMBIEWOOD_HOME` tiene prioridad. Las partidas son compatibles con Windows y Linux (copia `saves/`).
+- **Sin ventana:** `/Applications/Zombiewood.app/Contents/MacOS/Zombiewood --install=<apk> --install-only`.
+- **Límites conocidos:** mandos sin probar en macOS; no hay opción *Backend* (ANGLE siempre usa Metal).
+
+Guía completa y detalles (en inglés): [`docs/MACOS.md`](docs/MACOS.md).
+
 ### Actualizar sin perder tu partida
 
 Cierra el juego y copia el **contenido** de la carpeta `Zombiewood-Win64` del zip nuevo encima de tu carpeta del juego
@@ -103,6 +126,9 @@ Cierra el juego y copia el **contenido** de la carpeta `Zombiewood-Win64` del zi
 
 En Linux, sustituye el AppImage por el nuevo (sus datos están en `~/.local/share/zombiewood`) o copia el contenido de la
 carpeta `Zombiewood-Linux-x86_64` del tar.gz nuevo encima de la tuya.
+
+En macOS, sustituye `Zombiewood.app` por la nueva (sus datos están en `~/Library/Application Support/Zombiewood`); puede
+que tengas que permitirla otra vez como en el paso 2 de [Instalación en macOS](#instalación-en-macos).
 
 ### Pasar tu partida a otra PC
 
@@ -193,7 +219,8 @@ Prueba rápida si no arranca en Windows: en `zombiewood.json` cambia `"backend":
 ## Compilar desde el código
 
 Ver [`docs/BUILD.md`](docs/BUILD.md) (Windows: VS 2022 Build Tools + vcpkg + preset `win-release`; Linux: GCC 13+ y
-paquetes de la distribución + preset `linux-release`). Para generar los paquetes:
+paquetes de la distribución + preset `linux-release`; macOS: Command Line Tools + vcpkg + preset `mac-release`, ver
+[`docs/MACOS.md`](docs/MACOS.md)). Para generar los paquetes:
 
 ```powershell
 pwsh tools\package.ps1 -Clean      # configura, compila, prueba y crea Zombiewood-Windows-x64-<versión>.zip (+ .sha256)
@@ -201,13 +228,11 @@ pwsh tools\package.ps1 -Clean      # configura, compila, prueba y crea Zombiewoo
 
 ```sh
 tools/package-linux.sh --clean     # lo mismo en Linux: Zombiewood-Linux-x86_64-<versión>.AppImage y .tar.gz (+ .sha256)
+tools/package-macos.sh --clean     # lo mismo en macOS: Zombiewood.app firmada en Zombiewood-macOS-arm64-<versión>.zip (+ .sha256)
 ```
 
 Por defecto, el zip de Windows se escribe en `..\zombiewood-build\dist\` (junto a la carpeta del repositorio, no dentro) y
-los paquetes de Linux en `~/zw/dist/`; se cambia con `-DistDir` / `--dist-dir`.
-
-**macOS (Apple Silicon), en desarrollo:** se puede compilar desde el código con el preset `mac-release` y el juego
-arranca, pero aún no hay paquete, `.app` ni release, y ninguna persona lo ha jugado. Ver [`docs/MACOS.md`](docs/MACOS.md).
+los paquetes de Linux y macOS en `~/zw/dist/`; se cambia con `-DistDir` / `--dist-dir`.
 
 Documentación técnica: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ANALYSIS.md`](docs/ANALYSIS.md) (análisis del APK),
 [`docs/CONTRACTS.md`](docs/CONTRACTS.md) (interfaces entre módulos), [`docs/QA.md`](docs/QA.md).
@@ -235,7 +260,7 @@ incrustar uno, genera el recurso desde un PNG con transparencia (usa la figura d
 pwsh tools/make_cursor.ps1 -Source C:\ruta\a\cursor.png   # escribe resources/zombiewood_cursor.bin
 ```
 
-Sin él, el juego usa el cursor normal del sistema (tanto en Windows como en Linux).
+Sin él, el juego usa el cursor normal del sistema (en Windows, Linux y macOS).
 
 ## Historial de cambios
 

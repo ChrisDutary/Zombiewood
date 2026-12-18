@@ -1,10 +1,10 @@
-# Changelog — Zombiewood for Windows and Linux
+# Changelog — Zombiewood for Windows, Linux and macOS
 
 Every improvement and change to the port is documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 Each version is published as a release on [GitHub](https://github.com/ChrisDutary/Zombiewood/releases) with the tag
-`vX.Y.Z` and its packages: `Zombiewood-Windows-x64-X.Y.Z.zip` (`Zombiewood-Win64-X.Y.Z.zip` up to 0.2.2) and, since
-0.3.0, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`.
+`vX.Y.Z` and its packages: `Zombiewood-Windows-x64-X.Y.Z.zip` (`Zombiewood-Win64-X.Y.Z.zip` up to 0.2.2), since
+0.3.0 `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`, and from the next version `Zombiewood-macOS-arm64-X.Y.Z.zip`.
 
 **Updating without losing your progress:** close the game and copy the contents of the new zip over your folder
 (replace files). The zip only contains the program; `saves/`, `data/` and `zombiewood.json` are never touched.
@@ -15,11 +15,16 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 - `AGENTS.md` (and `CLAUDE.md`, which points to it): guide for coding agents working on this repository.
 - `tools/package.ps1 -Preset`, to build with a preset from your own `CMakeUserPresets.json` (explained in
   [`docs/BUILD.md`](docs/BUILD.md#your-own-paths-cmakeuserpresetsjson)).
-- **macOS on Apple Silicon, phase 1** (build from source only; no package or `.app` yet): `mac-debug`/`mac-release`
-  presets, vcpkg triplet `cmake/triplets/arm64-osx.cmake`, ANGLE on Metal, dynarmic's arm64 backend with its Mach
-  exception handler for fastmem, `src/frontend/platform_mac.cpp` (crash report, `osascript` file dialog, `curl`) and
-  `<home>` in `~/Library/Application Support/Zombiewood`. Videos are skipped, as on Linux. See
-  [`docs/MACOS.md`](docs/MACOS.md).
+- **macOS on Apple Silicon** (macOS 13.3+), shipped in the same release as Windows and Linux as
+  `Zombiewood-macOS-arm64-X.Y.Z.zip`. See [`docs/MACOS.md`](docs/MACOS.md).
+  - `mac-debug`/`mac-release` presets, vcpkg triplet `cmake/triplets/arm64-osx.cmake`, ANGLE on Metal, dynarmic's arm64
+    backend with its Mach exception handler for fastmem; `<home>` in `~/Library/Application Support/Zombiewood`.
+  - `Zombiewood.app`: `Info.plist` (version from `CMakeLists.txt`, games category, high DPI), `.icns` generated at build
+    time, ANGLE in `Contents/Frameworks`, macOS entries of `gamecontrollerdb.txt` and the licenses inside the bundle.
+  - `tools/package-macos.sh`: build, ctest, ad hoc signature with the hardened runtime (entitlements `allow-jit` and
+    `disable-library-validation`), zip and `.sha256`; it refuses game data and machine paths like the other scripts.
+  - The game's videos play with AVFoundation, the APK is chosen with the native file dialog (`NSOpenPanel`), and the
+    menu language follows the macOS preferences when `LANG` is not set (opened from Finder).
 
 ### Changed
 - Guest memory works on hosts with 16 KiB pages: permissions are still kept per 4 KiB guest page and each host page

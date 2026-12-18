@@ -1,13 +1,14 @@
-# Zombiewood for Windows and Linux (native port)
+# Zombiewood for Windows, Linux and macOS (native port)
 
 **English** · [Español](README.es.md)
 
-A runtime that lets you play **Zombiewood 1.5.3** (an Android game by Gameloft) natively on Windows 10/11 x64 and on
-Linux x86_64. This project is **only the execution environment**. It loads the game's own native library (`libZombieWood.so`, 32-bit ARM)
+A runtime that lets you play **Zombiewood 1.5.3** (an Android game by Gameloft) natively on Windows 10/11 x64, on
+Linux x86_64 and on macOS with Apple Silicon. This project is **only the execution environment**. It loads the game's own native library (`libZombieWood.so`, 32-bit ARM)
 with a custom ELF loader, runs it through a JIT recompiler (dynarmic) and replaces Android with Windows: bionic
 libc/pthread, OpenGL ES 2 (ANGLE on Direct3D 11), audio (SDL2), JNI, video (Media Foundation) and input (keyboard,
 mouse, gamepad → virtual touches on the HUD). The Linux build is the same runtime with the system's OpenGL ES (Mesa) instead
-of ANGLE and no video playback yet; see [`docs/LINUX.md`](docs/LINUX.md).
+of ANGLE and no video playback yet; see [`docs/LINUX.md`](docs/LINUX.md). The macOS build uses ANGLE on Metal and
+AVFoundation for the videos; see [`docs/MACOS.md`](docs/MACOS.md).
 
 > ## ⚠️ The game is not included
 > This repository and the download packages **contain no Zombiewood game data** (no code, levels, sounds, videos or
@@ -21,7 +22,9 @@ Status: playable, at 60 fps on Windows (tutorial, movie menu and scene 1 "Body C
 loading; see [`docs/QA.md`](docs/QA.md) for what has and has not been tested). With 0.3.0, scene 4 was entered and
 played briefly but not completed; beyond the first scene, no full scene has a recorded test. A physical gamepad
 (DualSense over USB) worked on Windows with 0.2.2; none has been tested with 0.3.0 or on Linux. On Linux it has only
-been run under WSL2, where about 20 fps were seen on screen; a native Linux desktop is untested. Offline only:
+been run under WSL2, where about 20 fps were seen on screen; a native Linux desktop is untested. On macOS (Apple M4 Pro,
+macOS 15.8) the owner played a build from source with the window visible and it worked; the packaged, signed `.app` has
+only been run by scripts so far, and no gamepad, audio check by ear or full scene is recorded there. Offline only:
 Gameloft's servers no longer exist, so the online store, TapJoy, etc. do not work.
 
 > Since 0.3.0 the port menu (F1) is available in **English and Spanish** and follows your system language
@@ -38,12 +41,13 @@ Every file has a `.sha256` next to it.
 | **Windows** 10/11 x64 | `Zombiewood-Windows-x64-<version>.zip` | extract and run `zombiewood.exe`; see [Installation](#installation) |
 | **Linux** x86_64 (glibc 2.38+) | `Zombiewood-Linux-x86_64-<version>.AppImage` | one file: `chmod +x` and run; data in `~/.local/share/zombiewood`; see [Installation on Linux](#installation-on-linux) |
 | **Linux** x86_64 (glibc 2.38+) | `Zombiewood-Linux-x86_64-<version>.tar.gz` | portable folder: data next to the `zombiewood` binary |
+| **macOS** 13.3+ on Apple Silicon | `Zombiewood-macOS-arm64-<version>.zip` | `Zombiewood.app`; data in `~/Library/Application Support/Zombiewood`; see [Installation on macOS](#installation-on-macos) |
 
 None of them contains the game: you always need your own APK.
 
 ## Requirements
 
-Windows (for Linux see [`docs/LINUX.md`](docs/LINUX.md)):
+Windows (for Linux see [`docs/LINUX.md`](docs/LINUX.md), for macOS [`docs/MACOS.md`](docs/MACOS.md)):
 
 - Windows 10 or 11, 64-bit.
 - A GPU with Direct3D 11 (the default backend); desktop OpenGL as an alternative.
@@ -95,6 +99,23 @@ or paste the APK path into the text field), then **Jugar / Play (Enter)**. `--in
 
 Full guide, troubleshooting (FUSE, software rendering, WSL2) and details: [`docs/LINUX.md`](docs/LINUX.md).
 
+### Installation on macOS
+
+1. Unzip `Zombiewood-macOS-arm64-<version>.zip` and drag `Zombiewood.app` to *Applications* (or any folder). It needs a
+   Mac with Apple Silicon (M1 or newer) and macOS 13.3 or newer.
+2. **First launch:** the app is signed *ad hoc* and not notarized by Apple (that needs a paid developer account), so macOS
+   refuses to open it the first time. Double-click it once, then go to **System Settings → Privacy & Security** and click
+   **Open Anyway** next to Zombiewood. On macOS 13 and 14 you can instead Control-click the app → **Open**. Or, in
+   Terminal: `xattr -dr com.apple.quarantine /Applications/Zombiewood.app`. After that it opens with a double click.
+3. The same wizard appears: **Choose APK… (Enter)** opens the macOS file dialog, then **Play (Enter)**.
+
+- **Data folder:** `~/Library/Application Support/Zombiewood` (`data/`, `saves/`, `logs/`, `zombiewood.json`…);
+  `ZOMBIEWOOD_HOME` overrides it. Saves are compatible with Windows and Linux (copy `saves/`).
+- **Headless:** `/Applications/Zombiewood.app/Contents/MacOS/Zombiewood --install=<apk> --install-only`.
+- **Known limits:** gamepads are untested on macOS; there is no *Backend* option (ANGLE always uses Metal).
+
+Full guide and details: [`docs/MACOS.md`](docs/MACOS.md).
+
 ### Updating without losing your progress
 
 Close the game and copy the **contents** of the new zip's `Zombiewood-Win64` folder over your game folder (*Replace the
@@ -102,6 +123,9 @@ files in the destination*). The zip only contains the program: `saves/`, `data/`
 
 On Linux, replace the AppImage with the new one (its data lives in `~/.local/share/zombiewood`), or copy the contents of
 the new tar.gz's `Zombiewood-Linux-x86_64` folder over yours.
+
+On macOS, replace `Zombiewood.app` with the new one (its data lives in `~/Library/Application Support/Zombiewood`); you
+may have to allow it once more as in step 2 of [Installation on macOS](#installation-on-macos).
 
 ### Moving your save to another PC
 
@@ -191,7 +215,8 @@ Quick fix if it does not start on Windows: in `zombiewood.json` change `"backend
 ## Building from source
 
 See [`docs/BUILD.md`](docs/BUILD.md) (Windows: VS 2022 Build Tools + vcpkg + `win-release` preset; Linux: GCC 13+ and
-distro packages + `linux-release` preset). To build the packages:
+distro packages + `linux-release` preset; macOS: Command Line Tools + vcpkg + `mac-release` preset, see
+[`docs/MACOS.md`](docs/MACOS.md)). To build the packages:
 
 ```powershell
 pwsh tools\package.ps1 -Clean      # configures, builds, tests and creates Zombiewood-Windows-x64-<version>.zip (+ .sha256)
@@ -199,13 +224,11 @@ pwsh tools\package.ps1 -Clean      # configures, builds, tests and creates Zombi
 
 ```sh
 tools/package-linux.sh --clean     # same on Linux: Zombiewood-Linux-x86_64-<version>.AppImage and .tar.gz (+ .sha256)
+tools/package-macos.sh --clean     # same on macOS: signed Zombiewood.app in Zombiewood-macOS-arm64-<version>.zip (+ .sha256)
 ```
 
 By default the Windows zip is written to `..\zombiewood-build\dist\` (next to the repository folder, not inside it) and the
-Linux packages to `~/zw/dist/`; change it with `-DistDir` / `--dist-dir`.
-
-**macOS (Apple Silicon), in progress:** it can be built from source with the `mac-release` preset and the game runs,
-but there is no package, `.app` or release yet, and it has not been played by a person. See [`docs/MACOS.md`](docs/MACOS.md).
+Linux and macOS packages to `~/zw/dist/`; change it with `-DistDir` / `--dist-dir`.
 
 Technical documentation: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ANALYSIS.md`](docs/ANALYSIS.md) (APK analysis),
 [`docs/CONTRACTS.md`](docs/CONTRACTS.md) (interfaces between modules), [`docs/QA.md`](docs/QA.md).
@@ -232,7 +255,7 @@ whole image):
 pwsh tools/make_cursor.ps1 -Source C:\path\to\cursor.png   # writes resources/zombiewood_cursor.bin
 ```
 
-Without it, the game uses the normal system cursor (Windows and Linux alike).
+Without it, the game uses the normal system cursor (Windows, Linux and macOS alike).
 
 ## Changelog
 

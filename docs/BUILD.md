@@ -1,7 +1,8 @@
 # Building Zombiewood from scratch
 
-Windows x64 is described first; the Linux x86_64 build has [its own section](#linux-x86_64) below. The game data,
-`<home>` layout, `zombiewood.json`, menu, controls and command line are the same on both systems.
+Windows x64 is described first; the Linux x86_64 build has [its own section](#linux-x86_64) below, and macOS has
+[`MACOS.md`](MACOS.md). The game data, `<home>` layout, `zombiewood.json`, menu, controls and command line are the same on
+all three systems.
 
 # Windows x64
 
@@ -154,8 +155,9 @@ not reach the game.
 ### Videos
 
 `Game.playCinematicAndroid` (intro and "movie complete") and the Gameloft logo at startup are played with Windows Media
-Foundation (the system's H.264/AAC; Windows N needs the Media Feature Pack, otherwise they are skipped). Any key, click
-or gamepad button skips them. `"skip_videos": true` always skips them.
+Foundation (the system's H.264/AAC; Windows N needs the Media Feature Pack, otherwise they are skipped). On macOS they
+are played with AVFoundation; on Linux they are skipped for now. Any key, click or gamepad button skips them.
+`"skip_videos": true` always skips them.
 
 ### Controls
 
@@ -283,15 +285,16 @@ in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linu
 `src/frontend/video.cpp` / `video_linux.cpp`, plus `#ifdef _WIN32` blocks in `core/log.cpp`, `cpu/guest_memory.cpp`,
 `cpu/cpu.cpp`, `hle/libc/vfs.cpp`, `hle/libc/zip.cpp`, `frontend/i18n.cpp`, `frontend/settings.cpp` and `frontend/platform.h`. CMake
 exposes GLES as the `zw_gles`/`zw_egl` targets (ANGLE on Windows and macOS, system libraries on Linux). macOS also adds
-`#ifdef __APPLE__` branches in `core/platform.cpp`, `core/paths.cpp`, `cpu/guest_memory.cpp`, `frontend/settings.cpp` and
-`frontend/video_linux.cpp`; see [`MACOS.md`](MACOS.md#how-the-macos-port-differs-internally).
+`#ifdef __APPLE__` branches in `core/platform.cpp`, `core/paths.cpp`, `cpu/guest_memory.cpp`, `frontend/i18n.cpp` and
+`frontend/settings.cpp`, plus `frontend/video_mac.mm` and `frontend/dialog_mac.mm`; see
+[`MACOS.md`](MACOS.md#how-the-macos-port-differs-internally).
 
-## macOS arm64 (in progress)
+## macOS arm64
 
-Phase 1 of the macOS port: it builds, the tests pass and the game runs from the build tree, but there is no package or
-`.app` yet. Requirements, the `mac-debug`/`mac-release` presets, how to run it and how it differs internally are in
-[`MACOS.md`](MACOS.md). In short: Command Line Tools + CMake + Ninja + pkg-config + vcpkg (`VCPKG_ROOT`), build in
-`$HOME/zw/build/<preset>`, triplet `cmake/triplets/arm64-osx.cmake`, ANGLE on Metal.
+Requirements, the `mac-debug`/`mac-release` presets, the `Zombiewood.app` bundle, signing, packaging
+(`tools/package-macos.sh`) and how it differs internally are in [`MACOS.md`](MACOS.md). In short: Command Line Tools +
+CMake + Ninja + pkg-config + vcpkg (`VCPKG_ROOT`), build in `$HOME/zw/build/<preset>`, triplet
+`cmake/triplets/arm64-osx.cmake`, ANGLE on Metal, ad hoc signature with the hardened runtime.
 
 ## Packaging the release (T10)
 
@@ -329,9 +332,11 @@ that console, so the output of `--install`, `--load-only`, etc. still shows ther
 
 ## Publishing a release
 
-1. Date the version in `CHANGELOG.md`, merge into `main`, and build the packages from that commit with both scripts.
-2. Tag that commit `vX.Y.Z` and create **one** GitHub release with the Windows zip, the AppImage, the tar.gz and their
-   `.sha256` files. Releases have been marked as *pre-release* so far, so GitHub has no "latest" release: link to the
+1. Date the version in `CHANGELOG.md`, merge into `main`, and build the packages from that commit with the three scripts
+   (`tools/package.ps1` on Windows, `tools/package-linux.sh` on Linux, `tools/package-macos.sh` on a Mac).
+2. Tag that commit `vX.Y.Z` and create **one** GitHub release with the Windows zip, the AppImage, the tar.gz, the macOS
+   zip (`Zombiewood-macOS-arm64-X.Y.Z.zip`) and their `.sha256` files. The notes explain how to update on each system
+   without losing the saved game, and on macOS how to open the app the first time ([`MACOS.md`](MACOS.md#installing-end-users)). Releases have been marked as *pre-release* so far, so GitHub has no "latest" release: link to the
    Releases page instead.
 3. The in-game notice (`src/frontend/update_check.cpp`) uses the first release GitHub lists that is not a draft and whose
    tag does not contain `-test`; pre-releases count. Test builds must therefore keep `-test` in their tag.
