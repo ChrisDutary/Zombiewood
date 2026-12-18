@@ -25,6 +25,11 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
     time, ANGLE in `Contents/Frameworks`, macOS entries of `gamecontrollerdb.txt` and the licenses inside the bundle.
   - `tools/package-macos.sh`: build, ctest, ad hoc signature with the hardened runtime (entitlements `allow-jit` and
     `disable-library-validation`), zip and `.sha256`; it refuses game data and machine paths like the other scripts.
+    Its machine-path check (`/Users/`, home, user name, repository, build dir in the executable and the dylibs) runs
+    without pipes, which under `pipefail` made it never fire, and tests itself on every run (`--self-test` alone).
+  - On macOS `__FILE__` paths of `FETCHCONTENT_SOURCE_DIR_<DEP>` sources outside the build dir are trimmed too
+    (`-ffile-prefix-map`), so the binary does not carry paths of the machine that built it.
+  - The crash report also catches `SIGTRAP` (`__builtin_trap` on arm64).
   - The game's videos play with AVFoundation, the APK is chosen with the native file dialog (`NSOpenPanel`), and the
     menu language follows the macOS preferences when `LANG` is not set (opened from Finder).
 
@@ -32,6 +37,10 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 - Guest memory works on hosts with 16 KiB pages: permissions are still kept per 4 KiB guest page and each host page
   gets the union of its guest pages (documented in [`docs/CONTRACTS.md`](docs/CONTRACTS.md#12-pages)). Nothing changes
   on Windows x64 or Linux x86_64, whose pages are 4 KiB.
+  - On those hosts the guard page under each guest thread stack covers a whole, aligned host page (16 KiB), so a stack
+    overflow faults instead of writing into the reservation below it; `GuestMemory::HostPageSize()` is new (compatible
+    addition). A host page left with no live guest page after `Protect(kProtNone)` is released (comes back zeroed), and
+    remapping a 4 KiB page inside a live host page only zeroes the host pages that were live, not the whole range.
 - The host crash logger in `cpu.cpp` reads the faulting PC through `zw::plat::SignalContextPc()` (new in
   `core/platform.h`) instead of reading `REG_RIP` directly.
 - **No more paths from the original development PC** in the versioned files. The Windows presets take vcpkg from the
