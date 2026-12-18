@@ -1,5 +1,5 @@
 // Frontend: piezas especificas de macOS (ver platform.h). Fase 1 del port: lo minimo para arrancar.
-// Informe de cierre con registros arm64 y backtrace; dialogo de archivos con osascript (AppleScript "choose file");
+// Informe de cierre con registros arm64 y backtrace; dialogo de archivos NSOpenPanel (dialog_mac.mm) u osascript;
 // aviso de version con el curl del sistema; sin backends graficos que elegir.
 #include "frontend/platform.h"
 
@@ -24,6 +24,7 @@
 #include "core/log.h"
 #include "core/paths.h"
 #include "core/platform.h"
+#include "frontend/dialog_mac.h"
 #include "frontend/i18n.h"
 
 extern char** environ;
@@ -181,15 +182,23 @@ std::string AsQuote(const std::string& s) {
 void EarlyInit() {
   InstallCrashHandler();
   std::error_code ec;
-  if (const auto db = paths::ExeDir() / "gamecontrollerdb.txt"; std::filesystem::exists(db, ec) && !std::getenv("SDL_GAMECONTROLLERCONFIG_FILE"))
-    SDL_SetHint(SDL_HINT_GAMECONTROLLERCONFIG_FILE, db.c_str());
+  // Zombiewood.app: el ejecutable esta en Contents/MacOS; recursos en Contents/Resources y ANGLE en Contents/Frameworks.
+  const auto exe = paths::ExeDir();
+  if (const auto db = exe / ".." / "Resources" / "gamecontrollerdb.txt";
+      std::filesystem::exists(db, ec) && !std::getenv("SDL_GAMECONTROLLERCONFIG_FILE"))
+    SDL_SetHint(SDL_HINT_GAMECONTROLLERCONFIG_FILE, std::filesystem::weakly_canonical(db, ec).c_str());
   SDL_SetHint(SDL_HINT_APP_NAME, "Zombiewood");
-  // ANGLE (vcpkg) junto al ejecutable. SDL lo busca como libEGL.dylib / libGLESv2.dylib: se le da la ruta exacta de
-  // los que ya enlaza el ejecutable (zw_gles) para que SDL y el juego usen la MISMA instancia de ANGLE.
+  // ANGLE (vcpkg) en Contents/Frameworks. SDL lo busca como libEGL.dylib / libGLESv2.dylib: se le da la ruta exacta de
+  // los que ya enlaza el ejecutable (zw_gles, rpath @executable_path/../Frameworks) para que SDL y el juego usen la
+  // MISMA instancia de ANGLE.
   for (const auto& [var, file] : {std::pair{"SDL_VIDEO_EGL_DRIVER", "liblibEGL_angle.dylib"},
                                   std::pair{"SDL_VIDEO_GL_DRIVER", "liblibGLESv2_angle.dylib"}}) {
-    const auto lib = paths::ExeDir() / file;
-    if (!std::getenv(var) && std::filesystem::exists(lib, ec)) plat::SetEnv(var, lib.c_str());
+    if (std::getenv(var)) continue;
+    for (const auto& lib : {exe / ".." / "Frameworks" / file, exe / file}) {
+      if (!std::filesystem::exists(lib, ec)) continue;
+      plat::SetEnv(var, std::filesystem::weakly_canonical(lib, ec).c_str());
+      break;
+    }
   }
 }
 
@@ -210,12 +219,14 @@ bool EmbeddedCursor(const std::uint8_t*& data, std::size_t& size) {
   return true;
 }
 
-bool HasFileDialog() { return ::access("/usr/bin/osascript", X_OK) == 0; }
+bool HasFileDialog() { return true; }  // NSOpenPanel, o osascript fuera del hilo principal
 
 std::vector<std::filesystem::path> OpenFileDialog(SDL_Window*, const char* title, const char*, const char* filter_ext,
                                                   bool multi) {
+  // NSOpenPanel (nativo) desde el hilo principal; si no, el "choose file" de AppleScript.
+  if (mac::CanUseOpenPanel()) return mac::OpenPanel(title, filter_ext, multi);
   std::vector<std::filesystem::path> out;
-  if (!HasFileDialog()) return out;
+  if (::access("/usr/bin/osascript", X_OK) != 0) return out;
   // "of type" acepta extensiones; la lista se devuelve como rutas POSIX, una por linea.
   std::string script = "set fs to choose file with prompt " + AsQuote(title) + " of type {" + AsQuote(filter_ext) + "}";
   if (multi) script += " with multiple selections allowed";
