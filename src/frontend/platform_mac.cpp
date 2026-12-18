@@ -132,7 +132,7 @@ void InstallCrashHandler() {
   sa.sa_sigaction = CrashSignal;
   sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
   sigemptyset(&sa.sa_mask);
-  for (int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT}) sigaction(sig, &sa, nullptr);
+  for (int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP}) sigaction(sig, &sa, nullptr);  // SIGTRAP: __builtin_trap en arm64
   void* warm[2];
   backtrace(warm, 2);  // primera llamada fuera del manejador (puede reservar memoria)
 }
