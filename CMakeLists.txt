@@ -19,6 +19,20 @@ if(MSVC)
 else()
   add_compile_options("-fmacro-prefix-map=${CMAKE_BINARY_DIR}/=" "-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=")
 endif()
+if(APPLE)
+  # macOS: las fuentes de FetchContent pueden venir de fuera del build dir (FETCHCONTENT_SOURCE_DIR_<DEP>, p. ej. sin
+  # red); su ruta tambien se recorta, y -ffile-prefix-map cubre ademas la informacion de depuracion.
+  add_compile_options("-ffile-prefix-map=${CMAKE_BINARY_DIR}/=" "-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=")
+  get_cmake_property(_zw_cache_vars CACHE_VARIABLES)
+  foreach(_zw_var IN LISTS _zw_cache_vars)
+    if(_zw_var MATCHES "^FETCHCONTENT_SOURCE_DIR_(.+)$" AND IS_ABSOLUTE "${${_zw_var}}")
+      string(TOLOWER "${CMAKE_MATCH_1}" _zw_dep)
+      get_filename_component(_zw_dir "${${_zw_var}}" REALPATH)
+      add_compile_options("-ffile-prefix-map=${${_zw_var}}/=_deps/${_zw_dep}-src/"
+                          "-ffile-prefix-map=${_zw_dir}/=_deps/${_zw_dep}-src/")
+    endif()
+  endforeach()
+endif()
 
 include(CTest)
 include(ZwDependencies)
