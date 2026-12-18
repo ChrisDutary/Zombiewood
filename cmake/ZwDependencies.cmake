@@ -4,11 +4,11 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(Boost REQUIRED)
 find_package(Threads REQUIRED)
 
-# GLES2/EGL: en Windows ANGLE (vcpkg); en Linux las bibliotecas del sistema (Mesa / driver), sin ANGLE.
-# zw_gles / zw_egl son los unicos nombres que usan los CMakeLists de src/.
+# GLES2/EGL: en Windows ANGLE (vcpkg, D3D11); en macOS ANGLE (vcpkg, Metal); en Linux las bibliotecas del sistema
+# (Mesa / driver), sin ANGLE. zw_gles / zw_egl son los unicos nombres que usan los CMakeLists de src/.
 add_library(zw_gles INTERFACE)
 add_library(zw_egl INTERFACE)
-if(WIN32)
+if(WIN32 OR APPLE)
   find_package(unofficial-angle CONFIG REQUIRED)
   target_link_libraries(zw_gles INTERFACE unofficial::angle::libGLESv2)
   target_link_libraries(zw_egl INTERFACE unofficial::angle::libEGL)
