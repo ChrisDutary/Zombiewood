@@ -58,7 +58,8 @@ gaddr h2g(const void* p);                    // nullptr -> 0; logs an error (and
 | `Zone::Stacks` | `0x80000000–0x8FFFFFFF` | thread stacks (with a guard page) and TLS blocks |
 | kuser | `0xFFFF0000–0xFFFF0FFF` | Linux ARM *kuser helpers* (`__kuser_cmpxchg` `0xffff0fc0`, `__kuser_memory_barrier` `0xffff0fa0`, `__kuser_cmpxchg64` `0xffff0f60`, `__kuser_get_tls` `0xffff0fe0`), implemented in guest code with `LDREX/STREX`. The `.so` calls them by fixed address (protobuf atomics); they are not imports |
 
-Touching an unmapped guest address from the host = access violation; the runtime dumps it with the guest state and aborts.
+Touching an unmapped guest address from the host = access violation; the runtime dumps it with the guest state and aborts
+(on hosts with 16 KiB pages only when the whole host page is unmapped; see §1.2).
 A **guest** access to unmapped memory ends in a `GuestFault` with a dump, not a crash.
 If a pointer comes from the guest and may be garbage, validate it with `GuestMemory::IsMapped(addr, size)`.
 
@@ -76,6 +77,17 @@ bool  GuestMemory::IsMapped(gaddr addr, gsize size = 1);
 `Prot`: `kProtRead|kProtWrite|kProtExec` (`kProtRW`, `kProtRX`…). New pages are zeroed. The `.so` text is mapped
 **read-only** (writing to it from the guest is a fault; to patch it use `hle::HookGuestFunction` or
 `Protect` + `cpu::InvalidateCode`).
+
+**Guest pages are always 4 KiB** (`GuestMemory::kPageSize`), whatever the host page size; the interface does not change.
+On Windows x64 and Linux x86_64 a guest page is a host page and the host enforces each one's permissions. On hosts with
+larger pages (macOS on Apple Silicon: 16 KiB) the permissions are still kept per 4 KiB page in software (`IsMapped`,
+`ProtOf` and the dynarmic memory callbacks see them exactly), and each host page gets the **union** of the permissions of
+its guest pages, so a valid access never faults. The price, only on those hosts: an invalid access that falls inside a
+host page shared with a valid guest page (writing to a read-only page next to a writable one, or touching an unmapped
+4 KiB page or a stack guard page next to a mapped one) is not caught by the hardware: with fastmem (the default) it
+succeeds silently instead of ending in a `GuestFault`, and from host code it does not crash. `ZW_FASTMEM=0` makes guest
+accesses exact again (software page table, slower). To keep this rare, `MapAnywhere`, the heap and stacks start each
+reservation on a host-page boundary there; `Map` at a fixed address (the loader's segments) can share host pages.
 
 ### 1.3 Heap (for T4's `malloc` and for objects the HLE hands to the guest)
 

@@ -228,3 +228,32 @@ NOT TESTED: a person playing on this PC with the branch build, a whole scene fro
 patched ANGLE, Vulkan backend, packaging (`tools/package.ps1`) and Linux: the Linux build was not compiled (its only change is
 a `RelaunchSelf()` stub that returns false; Linux does not use ANGLE).
 
+
+## Unreleased — macOS arm64, phase 1 (2026-12-18)
+
+Machine: Mac with an **Apple M4 Pro**, 24 GB, **macOS 15.8.3** (24H241), Command Line Tools only (Apple Clang 17).
+CMake 4.5.1, Ninja 1.13 and pkgconf 2.4 from pip in a venv, vcpkg at the `builtin-baseline` commit. Branch
+`feature/macos`. Game data: the owner's 1.5.3 APK (306 MB, SHA-256 `46412b89…b325`), read only, installed into scratch
+`ZOMBIEWOOD_HOME` folders outside the repository. Nobody sat at the machine: every run used `--hidden` (the window exists
+but is not shown) and no input was sent.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `cmake --preset mac-release` / `mac-debug` from scratch (vcpkg builds SDL2, ANGLE `metal`, zlib, boost) | ✅ | ~3–6 min per configure; no errors |
+| Build `mac-release` and `mac-debug` | ✅ | no errors; one linker warning about duplicate static libraries |
+| `ctest --preset mac-release` | ✅ 8/8 | `loader`, `cpu` (now 60 checks, including the new mixed-permission page test), `hle_libc`, `hle_gles` (77/77 on an ANGLE Metal pbuffer), `hle_audio` (32 checks, SDL CoreAudio device opened), `jni`, `installer`, `core_and_cpu_deps`; also with `ZW_GAMEDATA` pointing at the installed data |
+| `ctest --preset mac-debug` | ✅ 8/8 | |
+| `zw_test_cpu`, `zw_test_jni` with `ZW_FASTMEM=0` | ✅ | 60/60 and 63/63 checks |
+| Guest fault through fastmem | ✅ | `cpu` test: a guest write to `0x8` ends in a `GuestFault` with the dump (dynarmic's Mach handler → memory callback); the log shows `pagina host = 16 KiB` |
+| `--install=<apk> --install-only --hidden` | ✅ | 13 files in 1.2 s; `install.json`: `libZombieWood.so` `2855ed9f…fa967c`, both OBB hashes, `version_ok: true`, 0 warnings; checked again with `shasum -a 256` |
+| `--load-only` on the installed `libZombieWood.so` | ✅ | 552 constructors in 91 ms, `JNI_OnLoad` → `0x10004`, 0 imports without a handler, `resultado: OK` |
+| Game, `--hidden --frames=2400 --shot-every=400` | ✅ | ANGLE `Metal Renderer: Apple M4 Pro`, GL ES 3.0; 18 guest threads; **60 fps** after the first second (step 6.5–6.9 ms); saves written and backed up; exit code 0. The PNG screenshots (frames 800 and 2400, kept outside the repo) show the tutorial of a new game drawn correctly, with the dialog box and the HUD |
+| Game with `ZW_FASTMEM=0 --no-audio`, 900 frames | ✅ | 60 fps, exit code 0 |
+
+NOT TESTED: a visible window and a person playing (keyboard, mouse, F1 menu, fullscreen, Retina scaling), a gamepad,
+audio by ear (the device was open at 172 KB/s; one underrun at startup), the `osascript` file dialog, the crash report
+(`platform_mac.cpp`), the update notice over `curl`, `OpenFolder`, a whole scene, saves moved from Windows/Linux.
+Windows and Linux were **not built** in this round (no machine for them): their CMake and code paths are meant to be
+unchanged (the new code is behind `APPLE`/`__APPLE__` or only runs when the host page is larger than 4 KiB), but that is
+not verified. Note: one early run without `--hidden` failed to load ANGLE and left SDL's error dialog open on the screen
+for about 4.5 minutes; fixed since (see `docs/MACOS.md`, "Running").

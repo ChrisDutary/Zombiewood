@@ -206,6 +206,9 @@ tools/package-linux.sh --clean     # lo mismo en Linux: Zombiewood-Linux-x86_64-
 Por defecto, el zip de Windows se escribe en `..\zombiewood-build\dist\` (junto a la carpeta del repositorio, no dentro) y
 los paquetes de Linux en `~/zw/dist/`; se cambia con `-DistDir` / `--dist-dir`.
 
+**macOS (Apple Silicon), en desarrollo:** se puede compilar desde el código con el preset `mac-release` y el juego
+arranca, pero aún no hay paquete, `.app` ni release, y ninguna persona lo ha jugado. Ver [`docs/MACOS.md`](docs/MACOS.md).
+
 Documentación técnica: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ANALYSIS.md`](docs/ANALYSIS.md) (análisis del APK),
 [`docs/CONTRACTS.md`](docs/CONTRACTS.md) (interfaces entre módulos), [`docs/QA.md`](docs/QA.md).
 

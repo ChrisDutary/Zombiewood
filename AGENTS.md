@@ -30,6 +30,7 @@ window, the GL context, input (keyboard, mouse and gamepad become virtual touche
 |---|---|
 | Build, config keys, command line, packaging, publishing | [`docs/BUILD.md`](docs/BUILD.md) |
 | Anything on Linux, including troubleshooting | [`docs/LINUX.md`](docs/LINUX.md) |
+| The macOS (Apple Silicon) port, in progress | [`docs/MACOS.md`](docs/MACOS.md) |
 | Change a module or its interface (HLE, CPU, JNI, GL, audio, frontend) | [`docs/CONTRACTS.md`](docs/CONTRACTS.md) |
 | How the game behaves: ABI, imports, startup order, files, input | [`docs/ANALYSIS.md`](docs/ANALYSIS.md) |
 | What has been tested and what has not | [`docs/QA.md`](docs/QA.md) |

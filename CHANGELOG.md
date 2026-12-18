@@ -15,8 +15,18 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 - `AGENTS.md` (and `CLAUDE.md`, which points to it): guide for coding agents working on this repository.
 - `tools/package.ps1 -Preset`, to build with a preset from your own `CMakeUserPresets.json` (explained in
   [`docs/BUILD.md`](docs/BUILD.md#your-own-paths-cmakeuserpresetsjson)).
+- **macOS on Apple Silicon, phase 1** (build from source only; no package or `.app` yet): `mac-debug`/`mac-release`
+  presets, vcpkg triplet `cmake/triplets/arm64-osx.cmake`, ANGLE on Metal, dynarmic's arm64 backend with its Mach
+  exception handler for fastmem, `src/frontend/platform_mac.cpp` (crash report, `osascript` file dialog, `curl`) and
+  `<home>` in `~/Library/Application Support/Zombiewood`. Videos are skipped, as on Linux. See
+  [`docs/MACOS.md`](docs/MACOS.md).
 
 ### Changed
+- Guest memory works on hosts with 16 KiB pages: permissions are still kept per 4 KiB guest page and each host page
+  gets the union of its guest pages (documented in [`docs/CONTRACTS.md`](docs/CONTRACTS.md#12-pages)). Nothing changes
+  on Windows x64 or Linux x86_64, whose pages are 4 KiB.
+- The host crash logger in `cpu.cpp` reads the faulting PC through `zw::plat::SignalContextPc()` (new in
+  `core/platform.h`) instead of reading `REG_RIP` directly.
 - **No more paths from the original development PC** in the versioned files. The Windows presets take vcpkg from the
   `VCPKG_ROOT` environment variable and build in `../zombiewood-build/`, next to the repository; `tools/package.ps1` uses
   the same folder by default. The Linux presets are unchanged. Documents use placeholders such as `<dev>`.

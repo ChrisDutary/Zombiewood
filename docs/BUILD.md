@@ -279,10 +279,19 @@ Output (by default in `$HOME/zw/dist/`): `Zombiewood-Linux-x86_64-<version>.AppI
 ### Platform differences in the code
 
 See the tables at the end of [`LINUX.md`](LINUX.md#how-the-linux-port-differs-internally). In short: most platform code lives
-in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux}.cpp` (interface in `platform.h`) and
+in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux,mac}.cpp` (interface in `platform.h`) and
 `src/frontend/video.cpp` / `video_linux.cpp`, plus `#ifdef _WIN32` blocks in `core/log.cpp`, `cpu/guest_memory.cpp`,
 `cpu/cpu.cpp`, `hle/libc/vfs.cpp`, `hle/libc/zip.cpp`, `frontend/i18n.cpp`, `frontend/settings.cpp` and `frontend/platform.h`. CMake
-exposes GLES as the `zw_gles`/`zw_egl` targets (ANGLE on Windows, system libraries on Linux).
+exposes GLES as the `zw_gles`/`zw_egl` targets (ANGLE on Windows and macOS, system libraries on Linux). macOS also adds
+`#ifdef __APPLE__` branches in `core/platform.cpp`, `core/paths.cpp`, `cpu/guest_memory.cpp`, `frontend/settings.cpp` and
+`frontend/video_linux.cpp`; see [`MACOS.md`](MACOS.md#how-the-macos-port-differs-internally).
+
+## macOS arm64 (in progress)
+
+Phase 1 of the macOS port: it builds, the tests pass and the game runs from the build tree, but there is no package or
+`.app` yet. Requirements, the `mac-debug`/`mac-release` presets, how to run it and how it differs internally are in
+[`MACOS.md`](MACOS.md). In short: Command Line Tools + CMake + Ninja + pkg-config + vcpkg (`VCPKG_ROOT`), build in
+`$HOME/zw/build/<preset>`, triplet `cmake/triplets/arm64-osx.cmake`, ANGLE on Metal.
 
 ## Packaging the release (T10)
 
