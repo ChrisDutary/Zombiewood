@@ -114,6 +114,25 @@ int main() {
     gaddr m = GuestMemory::MapAnywhere(Zone::Heap, 0x3000, kProtRW, "t");
     CHECK(m && GuestMemory::IsMapped(m, 0x3000) && !GuestMemory::IsMapped(m, 0x3001));
     CHECK(GuestMemory::Unmap(m, 0x3000) && !GuestMemory::IsMapped(m));
+
+    // Paginas guest de 4 KiB con permisos distintos dentro de una misma pagina host (macOS arm64: 16 KiB). Los permisos
+    // se siguen viendo a 4 KiB, el host puede escribir en la vecina RW y una pagina que se vuelve a mapear sale a cero.
+    constexpr gaddr kMix = 0x1F000000;
+    CHECK(GuestMemory::Map(kMix, 0x4000, kProtRW, "mix"));
+    mem::W32(kMix + 0x1000, 0x11111111);
+    mem::W32(kMix + 0x3000, 0x33333333);
+    CHECK(GuestMemory::Protect(kMix + 0x1000, 0x1000, kProtRead));
+    CHECK(GuestMemory::ProtOf(kMix + 0x1000) == kProtRead && GuestMemory::ProtOf(kMix) == kProtRW &&
+          GuestMemory::ProtOf(kMix + 0x2000) == kProtRW);
+    mem::W32(kMix + 0x2000, 0x22222222);
+    CHECK(mem::R32(kMix + 0x1000) == 0x11111111);
+    CHECK(GuestMemory::Unmap(kMix + 0x3000, 0x1000) && !GuestMemory::IsMapped(kMix + 0x3000) &&
+          GuestMemory::IsMapped(kMix, 0x3000));
+    CHECK(GuestMemory::Map(kMix + 0x3000, 0x1000, kProtRW, "mix") && mem::R32(kMix + 0x3000) == 0);
+    CHECK(mem::R32(kMix + 0x2000) == 0x22222222);
+    CHECK(GuestMemory::Unmap(kMix, 0x4000) && !GuestMemory::IsMapped(kMix, 1) && !GuestMemory::IsMapped(kMix + 0x3000));
+    CHECK(GuestMemory::Map(kMix, 0x4000, kProtRW, "mix") && mem::R32(kMix + 0x1000) == 0 && mem::R32(kMix + 0x2000) == 0);
+    CHECK(GuestMemory::Unmap(kMix, 0x4000));
   }
 
   // Cargar el blob como codigo guest.
