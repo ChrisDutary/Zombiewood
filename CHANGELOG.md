@@ -4,12 +4,14 @@ Every improvement and change to the port is documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 Each version is published as a release on [GitHub](https://github.com/ChrisDutary/Zombiewood/releases) with the tag
 `vX.Y.Z` and its packages: `Zombiewood-Windows-x64-X.Y.Z.zip` (`Zombiewood-Win64-X.Y.Z.zip` up to 0.2.2), since
-0.3.0 `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`, and from the next version `Zombiewood-macOS-arm64-X.Y.Z.zip`.
+0.3.0 `Zombiewood-Linux-x86_64-X.Y.Z.AppImage` / `.tar.gz`, and since 0.3.1 `Zombiewood-macOS-arm64-X.Y.Z.zip`.
 
 **Updating without losing your progress:** close the game and copy the contents of the new zip over your folder
 (replace files). The zip only contains the program; `saves/`, `data/` and `zombiewood.json` are never touched.
 
 ## [Unreleased]
+
+## [0.3.1] — 2026-12-18
 
 ### Added
 - `AGENTS.md` (and `CLAUDE.md`, which points to it): guide for coding agents working on this repository.

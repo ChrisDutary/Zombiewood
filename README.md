@@ -23,8 +23,8 @@ loading; see [`docs/QA.md`](docs/QA.md) for what has and has not been tested). W
 played briefly but not completed; beyond the first scene, no full scene has a recorded test. A physical gamepad
 (DualSense over USB) worked on Windows with 0.2.2; none has been tested with 0.3.0 or on Linux. On Linux it has only
 been run under WSL2, where about 20 fps were seen on screen; a native Linux desktop is untested. On macOS (Apple M4 Pro,
-macOS 15.8) the owner played a build from source with the window visible and it worked; the packaged, signed `.app` has
-only been run by scripts so far, and no gamepad, audio check by ear or full scene is recorded there. Offline only:
+macOS 15.8) the owner played a build from source with the window visible, and then opened the packaged, signed `.app`
+with a double click: both worked. No gamepad, audio check by ear or full scene is recorded on macOS. Offline only:
 Gameloft's servers no longer exist, so the online store, TapJoy, etc. do not work.
 
 > Since 0.3.0 the port menu (F1) is available in **English and Spanish** and follows your system language
@@ -200,8 +200,8 @@ On school/work computers, do not bypass the administrator's policies; use your o
 ## Testing it on your PC and reporting results
 
 All the tests in [`docs/QA.md`](docs/QA.md) were done on one PC (Windows 11, NVIDIA RTX 3060; the Linux build on the
-same PC, under WSL2). On an i5-7300 laptop with Intel HD 620 graphics (Windows 10) the game closed about 40 seconds into a
-match; that was a bug in ANGLE, fixed in the next version (see the [changelog](CHANGELOG.md)). If you try it on yours, please report it by opening an
+same PC, under WSL2; the macOS build on a Mac with an Apple M4 Pro). On an i5-7300 laptop with Intel HD 620 graphics (Windows 10) the game closed about 40 seconds into a
+match; that was a bug in ANGLE, fixed in 0.3.1 (see the [changelog](CHANGELOG.md)). If you try it on yours, please report it by opening an
 [*issue*](https://github.com/ChrisDutary/Zombiewood/issues) in the repository with:
 
 1. System (Windows version/edition or Linux distribution and desktop), CPU and GPU (Windows: `dxdiag` → Display tab;

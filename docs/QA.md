@@ -179,9 +179,9 @@ Windows; on Linux, never), audio by ear, Linux outside WSL2, *Always show* /
   (`985a00c`). The `0.3.0-test.2` packages from that commit were installed and started on both systems.
 - The owner used the Windows test build 1 of 0.3.0 and reported that it works. No one has reported testing the Linux build yet.
 - ~~Known and not investigated: a possible unexpected close on an i5-7300 laptop with Intel HD 620 graphics.~~ Found and fixed
-  in ANGLE; see "Unreleased — ANGLE input-layout crash" below.
+  in ANGLE; see "0.3.1 — ANGLE input-layout crash" below.
 
-## Unreleased — personal paths removed (2026-12-17)
+## 0.3.1 — personal paths removed (2026-12-17)
 
 Same PC: Windows 11 with the RTX 3060 and WSL2 Ubuntu 24.04 (WSLg, `SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12`). The
 game was started from the final packages, built from `17fa2fe`, with a copy of the owner's save (4,910 coins, 77 %).
@@ -205,7 +205,7 @@ the real window (`PrintWindow`), in `<dev>\qa-cleanup\`.
 Not tested with these builds: physical gamepad, audio by ear, a whole scene from start to finish, native Linux, and the
 NVIDIA GPU on Linux.
 
-## Unreleased — ANGLE input-layout crash on Intel HD 620 (2026-12-18)
+## 0.3.1 — ANGLE input-layout crash on Intel HD 620 (2026-12-18)
 
 A different PC: laptop with an Intel Core i5-7300U and **Intel HD Graphics 620** (driver 27.20.100.9664), **Windows 10 Pro**
 22H2. Input was the `tools/qa/qa_lib.ps1` helpers (real Windows keyboard and mouse events: WASD + arrows, right click,
@@ -229,7 +229,7 @@ patched ANGLE, Vulkan backend, packaging (`tools/package.ps1`) and Linux: the Li
 a `RelaunchSelf()` stub that returns false; Linux does not use ANGLE).
 
 
-## Unreleased — macOS arm64, phase 1 (2026-12-18)
+## 0.3.1 — macOS arm64, phase 1 (2026-12-18)
 
 Machine: Mac with an **Apple M4 Pro**, 24 GB, **macOS 15.8.3** (24H241), Command Line Tools only (Apple Clang 17).
 CMake 4.5.1, Ninja 1.13 and pkgconf 2.4 from pip in a venv, vcpkg at the `builtin-baseline` commit. Branch
@@ -258,13 +258,13 @@ unchanged (the new code is behind `APPLE`/`__APPLE__` or only runs when the host
 not verified. Note: one early run without `--hidden` failed to load ANGLE and left SDL's error dialog open on the screen
 for about 4.5 minutes; fixed since (see `docs/MACOS.md`, "Running").
 
-## Unreleased — macOS: owner's test of the phase 1 build (2026-12-18)
+## 0.3.1 — macOS: owner's test of the phase 1 build (2026-12-18)
 
 Reported by the owner: on the same Mac (Apple M4 Pro, macOS 15.8), with the phase 1 `mac-release` build from the build
 tree, he **played the game with the window visible and everything worked**. No further details were given, so a
 gamepad, audio by ear and a whole scene remain unconfirmed on macOS.
 
-## Unreleased — macOS phase 2: `.app`, signature, package, videos (2026-12-18)
+## 0.3.1 — macOS phase 2: `.app`, signature, package, videos (2026-12-18)
 
 Same Mac (Apple M4 Pro, 24 GB, macOS 15.8.3), Command Line Tools only, branch `feature/macos`. Game data: the owner's
 1.5.3 APK, read only, installed into scratch `ZOMBIEWOOD_HOME` folders outside the repository (never the owner's real
@@ -297,3 +297,9 @@ on the `.app`, the video image and sound, fullscreen and Retina behavior of the 
 `resources/zombiewood.ico` here), `mac-debug` packaging, other Macs or macOS 13/14. **Windows and Linux were not built**:
 the changes outside `APPLE`/`__APPLE__` blocks were reviewed by reading them (CMake ANGLE copy step, `saves.cpp` cast,
 `core/platform.cpp`, `cpu.cpp`, `guest_memory.cpp`, `i18n.cpp`, `settings.cpp`), but that is not a build.
+
+## 0.3.1 — macOS: owner's test of the `.app` (2026-12-18)
+
+Reported by the owner: he opened the phase 2 `Zombiewood.app` with a double click on the same Mac (Apple M4 Pro,
+macOS 15.8) and **everything worked**. No further details were given. Windows and Linux builds of this version are built
+and tested by the owner separately; their results are not recorded here.

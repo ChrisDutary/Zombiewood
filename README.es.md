@@ -23,9 +23,9 @@ carga; ver [`docs/QA.md`](docs/QA.md) para lo probado y lo no probado). Con la 0
 un momento, sin completarla; más allá de la primera, no hay registro de ninguna escena probada entera. Un mando físico
 (DualSense por USB) funcionó en Windows con la 0.2.2; ninguno se ha probado con la 0.3.0 ni en Linux. En Linux solo se
 ha ejecutado bajo WSL2, donde se vieron unos 20 fps en pantalla; un escritorio Linux nativo está sin probar. En macOS
-(Apple M4 Pro, macOS 15.8) el dueño jugó una build compilada desde el código con la ventana visible y funcionó; el `.app`
-empaquetado y firmado solo lo han ejecutado scripts por ahora, y allí no hay registro de mando, audio comprobado de oído
-ni escena completa. Sin
+(Apple M4 Pro, macOS 15.8) el dueño jugó una build compilada desde el código con la ventana visible y luego abrió con
+doble clic el `.app` empaquetado y firmado: ambos funcionaron. En macOS no hay registro de mando, audio comprobado de
+oído ni escena completa. Sin
 conexión: los servidores de Gameloft ya no existen, así que tienda online, TapJoy, etc. no funcionan.
 
 > Desde la 0.3.0 el menú del port (F1) y el asistente están en **español e inglés** y siguen el idioma del sistema (se
@@ -203,8 +203,8 @@ En PCs de la universidad o del trabajo no te saltes las políticas del administr
 ## Probarlo en tu PC y reportar resultados
 
 Todas las pruebas de [`docs/QA.md`](docs/QA.md) se hicieron en una sola PC (Windows 11, NVIDIA RTX 3060; la versión de
-Linux en esa misma PC, bajo WSL2). En una laptop i5-7300 con gráficos Intel HD 620 (Windows 10) el juego se cerraba a unos 40 segundos
-de empezar la partida; era un bug de ANGLE, corregido en la próxima versión (ver el [changelog](CHANGELOG.md)). Si lo
+Linux en esa misma PC, bajo WSL2; la de macOS en un Mac con Apple M4 Pro). En una laptop i5-7300 con gráficos Intel HD 620 (Windows 10) el juego se cerraba a unos 40 segundos
+de empezar la partida; era un bug de ANGLE, corregido en la 0.3.1 (ver el [changelog](CHANGELOG.md)). Si lo
 pruebas en la tuya, repórtalo abriendo un
 [*issue*](https://github.com/ChrisDutary/Zombiewood/issues) en el repositorio con:
 
