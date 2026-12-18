@@ -285,6 +285,11 @@ Same Mac (Apple M4 Pro, 24 GB, macOS 15.8.3), Command Line Tools only, branch `f
 | Videos (AVFoundation) | ✅ decoding and timing | `logo_hd.mp4` 1136×640: 282 frames in 11.5 s; `intro_hd.mp4` 1280×720: 898 frames in 30.0 s; 0 audio dropouts; audio device 44.1 kHz stereo. The video image itself was **not seen** (no screenshot of video frames; nobody watching) and the sound was muted |
 | Menu language without `LANG` | ✅ | `-AppleLanguages (es-ES)` with `LANG`/`LC_*` unset → `idioma del menu: es`; with this Mac's own preferences (en-US first) → `en`; with `LANG=es_ES.UTF-8` → `es` |
 | Signed app from the build tree, `--hidden --frames=900` | ✅ | intro video, 60 fps, exit 0 |
+| Final zip (after the fix below), unpacked, install + 600 frames | ✅ | checksum and signature OK, 13 files installed, 60 fps, exit 0 |
+
+Found and fixed during this round: the first `package-macos.sh` run let ctest write its logs into the default
+`~/Library/Application Support/Zombiewood` (the tests ran without `ZOMBIEWOOD_HOME`). The folder only held those test logs
+and was deleted; the script now runs ctest with `ZOMBIEWOOD_HOME=<build>/test-home`.
 
 NOT TESTED: a person opening the downloaded zip (quarantine + *Open Anyway*: the zip was never downloaded through a
 browser, so it had no quarantine flag), the `NSOpenPanel` dialog (nobody to click it), playing with keyboard/mouse/gamepad
