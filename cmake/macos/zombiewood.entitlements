@@ -3,8 +3,13 @@
 <plist version="1.0">
 <dict>
   <!-- dynarmic (oaknut) genera codigo en memoria MAP_JIT con pthread_jit_write_protect_np: con hardened runtime
-       hace falta este permiso, y solo este (ver docs/MACOS.md, "Signing"). -->
+       hace falta este permiso. -->
   <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <!-- Firma ad-hoc (sin cuenta de Apple): ni el ejecutable ni ANGLE (Contents/Frameworks) tienen Team ID, y la
+       validacion de bibliotecas del hardened runtime rechaza cargar una dylib "de otro equipo". Sin esto dyld no carga
+       liblibEGL_angle.dylib. Con un certificado Developer ID se podria quitar. Ver docs/MACOS.md, "Signing". -->
+  <key>com.apple.security.cs.disable-library-validation</key>
   <true/>
 </dict>
 </plist>
