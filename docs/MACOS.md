@@ -63,10 +63,15 @@ tools/package-macos.sh --skip-build   # only repackage what is already in the bu
 
 Output (by default in `$HOME/zw/dist/`): the folder `Zombiewood-macOS-arm64/` (`Zombiewood.app`, `readme.txt` from
 `tools/package/readme-macos.txt`, `README.md`, `MACOS.md`, `LICENSE.txt`) and `Zombiewood-macOS-arm64-<version>.zip` with
-its `.sha256`. Options: `--dist-dir`, `--build-dir`, `--clean`, `--skip-build`, `--skip-tests`. Same rules as the other
+its `.sha256`. Options: `--dist-dir`, `--build-dir`, `--clean`, `--skip-build`, `--skip-tests`, `--self-test`. Same rules as the other
 scripts: it fails if the package contains `*.apk/.obb/.mp4/.bar/.dex/.so` or the game's libraries, it refuses to wipe a
 staging folder that contains `data/`, `saves/` or `zombiewood.json`, and it also fails if a binary contains a path of the
-building machine or an absolute `LC_RPATH`. The zip is made with `ditto`, which keeps the signature.
+building machine (`/Users/`, the home folder, the user name, the repository or the build dir, in the executable and the
+dylibs) or an absolute `LC_RPATH`. Before packaging it checks that the path check really fires on a test file
+(`--self-test` runs only that). `--clean` needs network (vcpkg and FetchContent from GitHub). Without network, configure
+by hand with `-DFETCHCONTENT_SOURCE_DIR_IMGUI_SRC=<dir> -DFETCHCONTENT_SOURCE_DIR_DYNARMIC=<dir>` pointing at existing
+checkouts of the pinned versions, then run the script without `--clean`; on macOS those paths are trimmed from the
+binary. The zip is made with `ditto`, which keeps the signature.
 
 ### The bundle
 
