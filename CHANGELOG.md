@@ -26,6 +26,14 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 - `vcpkg.json` no longer repeats the version (it still said 0.1.0); `CMakeLists.txt` is the only place that has it.
 
 ### Fixed
+- **Crash about 40 seconds into a match on some GPUs** (seen on an Intel HD 620 laptop with Windows 10, in 0.2.1 and
+  0.3.0): the game closed with an access violation inside `libGLESv2.dll`. It was a bug in the ANGLE version we use: the
+  key of its D3D11 input-layout cache had 4 uninitialized padding bytes that went into the hash, so the cache filled up
+  with duplicates and, when it trimmed itself, kept pointers to freed entries. ANGLE is now built from an overlay port
+  (`cmake/ports/angle`, same version plus a one-line patch) that removes the padding. Windows only; Linux does not use
+  ANGLE.
+- **Choosing a graphics backend that does not start on your PC** (for example *OpenGL* on an Intel HD 620) no longer
+  leaves the game unable to open: it goes back to *Direct3D 11*, saves that, and restarts itself.
 - Binaries no longer contain the folders of the PC that builds them: `__FILE__` is trimmed, and a vcpkg triplet
   (`cmake/triplets/`) does the same for SDL2, ANGLE and zlib and shortens their PDB paths. The published 0.3.0 packages
   still have them. No change in behavior.

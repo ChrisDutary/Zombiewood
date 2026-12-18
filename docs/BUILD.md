@@ -305,6 +305,12 @@ network).
 The binaries do not contain the paths of the machine that builds them: `CMakeLists.txt` trims `__FILE__`, and the vcpkg
 triplet in `cmake/triplets/` does the same for SDL2, ANGLE and zlib, and keeps only the file name of their PDBs.
 
+ANGLE comes from an overlay port in `cmake/ports/angle` (`VCPKG_OVERLAY_PORTS` in the Windows presets): the port of the
+pinned baseline (`chromium_7258`, port-version 2) copied unchanged, plus `100-input-layout-key-padding.patch`, which fixes a
+crash in ANGLE's D3D11 input-layout cache (see the changelog). Its port-version is 3 so that vcpkg rebuilds it. Files under
+`cmake/ports/` must keep LF line endings (`.gitattributes`), or vcpkg fails to apply the patches. If you update the vcpkg
+baseline, compare the new official port with this copy and check whether ANGLE already fixed `PackedAttributeLayout`.
+
 QA with real Windows input lives in `tools/qa/` (`qa_phase1…5`) and its results in [`QA.md`](QA.md). Every phase needs `-Qa
 <folder>`; phase 1 also needs `-Zip` and `-Apk`, and it **deletes the `-Qa` folder** first (only if it is empty or phase 1
 created it).

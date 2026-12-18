@@ -178,7 +178,8 @@ Windows; on Linux, never), audio by ear, Linux outside WSL2, *Always show* /
 - The published packages are built from the release commit, which only adds documentation to the code tested above
   (`985a00c`). The `0.3.0-test.2` packages from that commit were installed and started on both systems.
 - The owner used the Windows test build 1 of 0.3.0 and reported that it works. No one has reported testing the Linux build yet.
-- Known and not investigated: a possible unexpected close on an i5-7300 laptop with Intel HD 620 graphics.
+- ~~Known and not investigated: a possible unexpected close on an i5-7300 laptop with Intel HD 620 graphics.~~ Found and fixed
+  in ANGLE; see "Unreleased — ANGLE input-layout crash" below.
 
 ## Unreleased — personal paths removed (2026-12-17)
 
@@ -203,3 +204,27 @@ the real window (`PrintWindow`), in `<dev>\qa-cleanup\`.
 
 Not tested with these builds: physical gamepad, audio by ear, a whole scene from start to finish, native Linux, and the
 NVIDIA GPU on Linux.
+
+## Unreleased — ANGLE input-layout crash on Intel HD 620 (2026-12-18)
+
+A different PC: laptop with an Intel Core i5-7300U and **Intel HD Graphics 620** (driver 27.20.100.9664), **Windows 10 Pro**
+22H2. Input was the `tools/qa/qa_lib.ps1` helpers (real Windows keyboard and mouse events: WASD + arrows, right click,
+Space, left click), not a person playing. Each run used a copy of the owner's save in a scratch folder, restored before every run.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| Owner's report with 0.2.1 (5 sessions, by hand) | ❌ crash | every log ends with an access violation at `0x0` inside `glDrawElements`/`glDrawArrays`, 30–40 s into the match |
+| Official **0.3.0** zip, bot, up to 4 min | ❌ crash at **1.0 min** | exit `0xC0000005`; its minidump puts the fault at `libGLESv2.dll+0x217b2e`, reading `0x0` |
+| Root cause | — | that address resolves (ANGLE PDB from the same build) to `StateManager11::syncVertexBuffersAndInputLayout` → `setInputLayoutInternal`, using a `d3d11::InputLayout` already destroyed. `PackedAttributeLayout` has 4 padding bytes after `uint32_t numAttributes`; `std::hash` hashes the raw bytes, so the MRU cache index goes out of sync when it is trimmed |
+| 0.2.1 + patched ANGLE, bot, 8 min | ✅ | 8.5 min alive, 60 fps, no errors, exit 0 |
+| 0.2.1 control without the patch, same bot | ❌ crash at 0.7 min | confirms the bot reproduces the owner's crash |
+| 0.2.1 + patched ANGLE and nothing else changed in the port | ✅ | 4.5 min, 60 fps: the ANGLE patch alone is the fix |
+| **This branch** (0.3.0 + patch), `ctest` | ✅ 8/8 | a user preset that inherits `win-release` |
+| **This branch**, bot, 8 min | ✅ | 8.5 min alive, **60 fps** (step 8–10 ms), no errors, no minidump, exit 0; screenshots show the scene and HUD drawn correctly |
+| **This branch**, `"backend": "gl"` in `zombiewood.json` | ✅ | ANGLE cannot start OpenGL on this GPU (`Could not initialize EGL`); the game logs it, saves `d3d11` and restarts itself with Direct3D 11 |
+| `"backend": "d3d9"` | ℹ️ | ANGLE ignores it and uses Direct3D 11 (the game asks for ES 3.0, which D3D9 does not offer); no change made |
+
+NOT TESTED: a person playing on this PC with the branch build, a whole scene from start to finish, the NVIDIA PC with the
+patched ANGLE, Vulkan backend, packaging (`tools/package.ps1`) and Linux: the Linux build was not compiled (its only change is
+a `RelaunchSelf()` stub that returns false; Linux does not use ANGLE).
+
