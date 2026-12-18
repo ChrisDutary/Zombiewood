@@ -285,4 +285,6 @@ std::string HttpsGet(const std::string& host, const std::string& path) {
   return body;
 }
 
+bool RelaunchSelf() { return false; }  // sin backends graficos en Linux: nunca hace falta
+
 }  // namespace zw::platform

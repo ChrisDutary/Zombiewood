@@ -35,6 +35,10 @@ std::vector<std::filesystem::path> OpenFileDialog(SDL_Window* owner, const char*
 // segundos como mucho: llamar desde un hilo. Windows: WinHTTP. Linux: el curl o wget del sistema; sin ninguno, vacio.
 std::string HttpsGet(const std::string& host, const std::string& path);
 
+// Vuelve a lanzar este ejecutable con la misma linea de comandos (p. ej. tras volver al backend por defecto
+// porque el elegido no arranca). false si no se pudo. Linux: no hay backends que elegir; no se usa y devuelve false.
+bool RelaunchSelf();
+
 // Solo Windows elige backend grafico ("backend", ANGLE); en Linux es el EGL del sistema y el menu no lo muestra.
 #ifdef _WIN32
 inline constexpr bool kHasGraphicsBackends = true;

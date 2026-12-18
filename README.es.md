@@ -177,8 +177,9 @@ En PCs de la universidad o del trabajo no te saltes las políticas del administr
 ## Probarlo en tu PC y reportar resultados
 
 Todas las pruebas de [`docs/QA.md`](docs/QA.md) se hicieron en una sola PC (Windows 11, NVIDIA RTX 3060; la versión de
-Linux en esa misma PC, bajo WSL2). El único reporte de otra es un posible cierre inesperado en una laptop i5-7300 con
-gráficos Intel HD 620, aún sin investigar. Si lo pruebas en la tuya, repórtalo abriendo un
+Linux en esa misma PC, bajo WSL2). En una laptop i5-7300 con gráficos Intel HD 620 (Windows 10) el juego se cerraba a unos 40 segundos
+de empezar la partida; era un bug de ANGLE, corregido en la próxima versión (ver el [changelog](CHANGELOG.md)). Si lo
+pruebas en la tuya, repórtalo abriendo un
 [*issue*](https://github.com/ChrisDutary/Zombiewood/issues) en el repositorio con:
 
 1. Sistema (versión/edición de Windows, o distribución y escritorio de Linux), CPU y GPU (Windows: `dxdiag` → pestaña

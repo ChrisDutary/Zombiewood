@@ -167,4 +167,17 @@ std::string HttpsGet(const std::string& host, const std::string& path) {
   return body;
 }
 
+bool RelaunchSelf() {
+  wchar_t exe[MAX_PATH] = {};
+  if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) return false;
+  std::wstring cmd = GetCommandLineW();  // CreateProcessW puede escribir en el buffer
+  STARTUPINFOW si{};
+  si.cb = sizeof(si);
+  PROCESS_INFORMATION pi{};
+  if (!CreateProcessW(exe, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return false;
+  CloseHandle(pi.hThread);
+  CloseHandle(pi.hProcess);
+  return true;
+}
+
 }  // namespace zw::platform

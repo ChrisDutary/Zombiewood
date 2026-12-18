@@ -3,3 +3,6 @@
 *.sh text eol=lf
 tools/package/readme-linux.txt text eol=lf
 tools/package/gamecontrollerdb-linux.txt text eol=lf
+
+# vcpkg overlay ports: patches are applied with git and must keep LF endings
+cmake/ports/** text eol=lf

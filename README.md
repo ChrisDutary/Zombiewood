@@ -176,8 +176,8 @@ On school/work computers, do not bypass the administrator's policies; use your o
 ## Testing it on your PC and reporting results
 
 All the tests in [`docs/QA.md`](docs/QA.md) were done on one PC (Windows 11, NVIDIA RTX 3060; the Linux build on the
-same PC, under WSL2). The only report from another one is a possible unexpected close on an i5-7300 laptop with Intel HD
-620 graphics, which has not been investigated yet. If you try it on yours, please report it by opening an
+same PC, under WSL2). On an i5-7300 laptop with Intel HD 620 graphics (Windows 10) the game closed about 40 seconds into a
+match; that was a bug in ANGLE, fixed in the next version (see the [changelog](CHANGELOG.md)). If you try it on yours, please report it by opening an
 [*issue*](https://github.com/ChrisDutary/Zombiewood/issues) in the repository with:
 
 1. System (Windows version/edition or Linux distribution and desktop), CPU and GPU (Windows: `dxdiag` → Display tab;

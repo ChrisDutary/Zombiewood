@@ -36,6 +36,7 @@
 #include "frontend/input.h"
 #include "frontend/update_check.h"
 #include "frontend/menu.h"
+#include "frontend/platform.h"
 #include "frontend/png.h"
 #include "frontend/saves.h"
 #include "frontend/settings.h"
@@ -977,6 +978,20 @@ int RunGame(const GameOptions& opt) {
   s.ApplyBackendEnv();
   Window win;
   if (!win.Create(s.win_w, s.win_h, "Zombiewood", opt.hidden)) {
+    // Un backend ANGLE que no arranca en esta PC (p. ej. "gl" en una Intel HD) dejaria el juego sin abrir para siempre,
+    // porque queda guardado: se vuelve a d3d11, se guarda y se relanza el exe (ANGLE cachea el EGLDisplay fallido, asi
+    // que reintentar en el mismo proceso no sirve). No se toca si el usuario fijo ANGLE_DEFAULT_PLATFORM a mano.
+    const char* env = std::getenv("ANGLE_DEFAULT_PLATFORM");
+    const bool from_env = env && *env && s.backend != env;
+    if (platform::kHasGraphicsBackends && s.backend != "d3d11" && !from_env) {
+      log::Error("el backend ANGLE '{}' no arranco ({}): se vuelve a d3d11 y se reinicia", s.backend, SDL_GetError());
+      s.backend = "d3d11";
+      s.Save();
+      SDL_Quit();
+      plat::SetEnv("ANGLE_DEFAULT_PLATFORM", "");  // la puso ApplyBackendEnv; el proceso hijo la heredaria
+      if (platform::RelaunchSelf()) return 0;
+      log::Error("no se pudo relanzar el juego; al abrirlo de nuevo ya usara d3d11");
+    }
     Fatal(std::string("No se pudo crear la ventana / contexto GLES (ANGLE): ") + SDL_GetError());
     SDL_Quit();
     return 1;

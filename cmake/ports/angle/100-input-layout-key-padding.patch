@@ -1,0 +1,16 @@
+diff --git a/src/libANGLE/renderer/d3d/d3d11/InputLayoutCache.h b/src/libANGLE/renderer/d3d/d3d11/InputLayoutCache.h
+--- a/src/libANGLE/renderer/d3d/d3d11/InputLayoutCache.h
++++ b/src/libANGLE/renderer/d3d/d3d11/InputLayoutCache.h
+@@ -40,7 +40,11 @@ struct PackedAttributeLayout
+ 
+     bool operator==(const PackedAttributeLayout &other) const;
+ 
+-    uint32_t numAttributes;
++    // Zombiewood: 64-bit so that no uninitialized padding sits before attributeData. std::hash uses
++    // ComputeGenericHash over the raw bytes; with garbage padding, equal keys hash differently, the MRU
++    // cache index goes out of sync when it is trimmed and keeps dangling iterators (use-after-free in
++    // StateManager11::syncVertexBuffersAndInputLayout -> access violation at 0x0).
++    uint64_t numAttributes;
+     gl::AttribArray<uint64_t> attributeData;
+ };
+ }  // namespace rx
