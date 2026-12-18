@@ -325,3 +325,40 @@ NOT TESTED: a person playing the regenerated `.app`, and anything already listed
 builds of these changes: **NOT TESTED** here (the owner will complete them). Outside `APPLE` blocks the changes are
 `GuestMemory::HostPageSize()` and code that only runs with host pages larger than 4 KiB, or that gives the same 4 KiB
 guard as before.
+
+## 0.3.1 — Windows and Linux packages for the release (2026-12-18)
+
+Built from `aed2450` (main after PR #9, `VERSION 0.3.1`) from empty build folders. Same PC as the earlier 0.3.1 runs:
+**Windows 11** (build 26300) with an **NVIDIA GeForce RTX 3060 Laptop GPU** (ANGLE on Direct3D 11), and **WSL2 Ubuntu
+24.04.4** with WSLg, `SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12`, Mesa 25.2.8. Every run used a scratch home
+(`ZOMBIEWOOD_HOME` or the portable folder) holding a copy of an earlier save copy (555 coins, 3 %), never the owner's
+folder. Input was simulated: real Windows keyboard and mouse events from `tools/qa/qa_lib.ps1` on Windows, the port's
+`--script` commands on Linux. Nobody played by hand. Screenshots are in `<dev>\qa-031\`, outside the repository.
+
+| Test | Windows | Linux | Notes |
+|---|---|---|---|
+| Configure, build and `ctest` with the shared presets | ✅ 8/8 | ✅ 8/8 | `win-release` (`VCPKG_ROOT` from the environment) and `linux-release`, both from an empty build folder. Linux: the first two configure attempts failed while cloning dynarmic's submodules (`Could not resolve host: github.com`, a temporary network fault); the third worked |
+| Packaging | ✅ | ✅ | `tools/package.ps1 -Clean` (ctest 8/8 again) and `tools/package-linux.sh --clean` (ctest 8/8 again). `tools/package-linux.sh` is stored in git without the executable bit (mode `100644`), so a fresh clone needs `bash tools/package-linux.sh` |
+| Package checksums | ✅ | ✅ | the `.sha256` files match the packages (`Get-FileHash`, `sha256sum -c`) |
+| Install the APK | ✅ | ✅ | Windows zip: the wizard with the real file dialog (path pasted), 7 s; also `--install-only` into an empty home. Linux: `--install-only` with the AppImage, and again with the tar.gz in portable mode. Exit code 0 every time |
+| Logo and intro videos | ✅ | — | Windows: `logo_hd.mp4` played to the end (282 frames, 11.5 s, 0 audio dropouts); with an empty home the intro `intro_hd.mp4` played (873 frames until the window was closed), screenshots of both. With the save the game skips the intro by itself. Linux skips videos by design |
+| Load the save | ✅ | ✅ | the movie screen shows the save's coins and progress; on Windows it loaded again after closing and reopening |
+| Play | ✅ | ✅ | Windows: scene 1, about 3 minutes of WASD + arrows; the process stayed alive, 60 fps, screenshots every 30 s show the scene and HUD. Linux: scene 1, about 20 s of movement, 21–23 fps |
+| F1 → Help → About says 0.3.1 | ✅ | ✅ | Windows: real `F1` key for the menu bar, `menu about` command for the window. Linux: `menu about` |
+| Close | ✅ exit 0 | ✅ exit 0 | Windows: closing the window, twice; Linux: the script's `quit`, AppImage and tar.gz |
+| Log | ✅ | ✅ | no `[ERROR]` lines in the Windows logs |
+
+Linux notes, all under WSLg:
+
+- With WSLg's default D3D12 adapter (the **AMD** integrated GPU) the game ran at 22 fps, but the first `wshot` (window
+  screenshot) ended the program with exit code 5 and `D3D12: Removing Device.` on stderr, in 2 of 2 runs. The published
+  **0.3.0** AppImage does the same on that adapter, so it is not new in 0.3.1. With
+  `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA` both versions take the screenshots. Without `wshot` the AMD adapter ran
+  normally.
+- On the NVIDIA adapter, one start of the 0.3.1 AppImage in seven ended at startup with `SIGSEGV in
+  libwayland-client.so.0+0x8993`, before the game loop. It did not happen again in the next six starts of 0.3.1, nor in
+  five starts of 0.3.0. Not investigated further; it was not seen outside this WSLg setup because nothing else was tried.
+
+NOT TESTED with these packages: a person playing by hand, a physical gamepad, audio by ear, a whole scene from start to
+finish, native Linux (only WSL2), the Linux wizard with a typed path or `zenity`, the update notice, and the macOS zip
+(tested separately on the Mac, see above).
