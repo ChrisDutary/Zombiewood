@@ -8,6 +8,7 @@
 #include <signal.h>
 #endif
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -475,16 +476,20 @@ Cpu* detail::CpuImpl::Create(gsize stack_size, std::string name) {
   if (stack_size == 0) stack_size = threads::kDefaultStackSize;
   if (stack_size < threads::kMinStackSize) stack_size = threads::kMinStackSize;
   stack_size = (stack_size + 0xFFF) & ~0xFFFu;
-  I.stack_map_size = stack_size + GuestMemory::kPageSize;  // + pagina de guarda
-  I.stack_map = GuestMemory::MapAnywhere(Zone::Stacks, I.stack_map_size, kProtRW, "stack");
+  // Pagina de guarda debajo de la pila. Con paginas host mayores de 4 KiB (macOS arm64: 16 KiB) la guarda ocupa una
+  // pagina host entera y alineada: si compartiera pagina host con la pila o con la reserva anterior, el acceso rapido
+  // (fastmem) no fallaria al desbordar y escribiria en esa reserva. En hosts de 4 KiB no cambia nada.
+  const gsize guard = std::max<gsize>(GuestMemory::kPageSize, GuestMemory::HostPageSize());
+  I.stack_map_size = stack_size + guard;
+  I.stack_map = GuestMemory::MapAnywhere(Zone::Stacks, I.stack_map_size, kProtRW, "stack", guard);
   I.tls_map = GuestMemory::MapAnywhere(Zone::Stacks, GuestMemory::kPageSize, kProtRW, "tls");
   if (!I.stack_map || !I.tls_map) {
     log::Error("Cpu: sin memoria para la pila/TLS del hilo");
     Destroy(c);
     return nullptr;
   }
-  GuestMemory::Protect(I.stack_map, GuestMemory::kPageSize, kProtNone);
-  c->stack_base_ = I.stack_map + GuestMemory::kPageSize;
+  GuestMemory::Protect(I.stack_map, guard, kProtNone);
+  c->stack_base_ = I.stack_map + guard;
   c->stack_size_ = stack_size;
   c->tls_ = I.tls_map;
   c->errno_addr_ = I.tls_map + 8;  // TLS_SLOT_ERRNO

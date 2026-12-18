@@ -133,6 +133,23 @@ int main() {
     CHECK(GuestMemory::Unmap(kMix, 0x4000) && !GuestMemory::IsMapped(kMix, 1) && !GuestMemory::IsMapped(kMix + 0x3000));
     CHECK(GuestMemory::Map(kMix, 0x4000, kProtRW, "mix") && mem::R32(kMix + 0x1000) == 0 && mem::R32(kMix + 0x2000) == 0);
     CHECK(GuestMemory::Unmap(kMix, 0x4000));
+
+    // Pagina host entera puesta a kProtNone y vuelta a mapear: sale a cero (se libero, no guarda datos viejos). En
+    // hosts de 4 KiB Protect(kProtNone) solo quita el acceso, asi que esto solo se comprueba con paginas mayores.
+    const gaddr hp = GuestMemory::HostPageSize();
+    CHECK(hp >= GuestMemory::kPageSize && (hp & (hp - 1)) == 0);
+    if (hp > GuestMemory::kPageSize) {
+      CHECK(GuestMemory::Map(kMix, 2 * hp, kProtRW, "mix"));
+      mem::W32(kMix, 0x44444444);
+      mem::W32(kMix + hp, 0x55555555);
+      CHECK(GuestMemory::Protect(kMix, hp, kProtNone) && !GuestMemory::IsMapped(kMix));
+      CHECK(GuestMemory::Map(kMix, hp, kProtRW, "mix") && mem::R32(kMix) == 0);
+      // Mapear de nuevo una pagina guest dentro de una pagina host viva solo pone a cero esa pagina, no sus vecinas.
+      mem::W32(kMix + hp + 0x1000, 0x66666666);
+      CHECK(GuestMemory::Unmap(kMix + hp, 0x1000) && GuestMemory::Map(kMix + hp, 0x1000, kProtRW, "mix"));
+      CHECK(mem::R32(kMix + hp) == 0 && mem::R32(kMix + hp + 0x1000) == 0x66666666);
+      CHECK(GuestMemory::Unmap(kMix, 2 * hp));
+    }
   }
 
   // Cargar el blob como codigo guest.
@@ -201,6 +218,23 @@ int main() {
     CHECK(call_guest<gaddr>(Fn(kOff_t_read_tls)) == Cpu::Current().tls());
     CHECK(call_guest<std::uint32_t>(hle::StubFor("h_tid")) == Cpu::Current().thread_id());
     CHECK(Cpu::Current().errno_addr() != 0 && Cpu::Current().call_depth() == 0);
+
+    SECTION("pagina de guarda de la pila (una pagina host entera)");
+    {
+      // Debajo de la pila hay una guarda que ocupa una pagina host completa y alineada: con paginas host de 16 KiB un
+      // desbordamiento no puede caer en una pagina host compartida con la pila o con la reserva anterior.
+      const gaddr hp = GuestMemory::HostPageSize(), base = Cpu::Current().stack_base();
+      CHECK(base % hp == 0 && GuestMemory::IsMapped(base, 0x1000));
+      for (gaddr a = base - hp; a < base; a += GuestMemory::kPageSize) CHECK(!GuestMemory::IsMapped(a));
+      // Un acceso guest a la guarda (cargas normales, por fastmem) tiene que fallar.
+      bool caught = false;
+      try {
+        call_guest<float>(Fn(kOff_t_dot), base - 16, base - 16, 4);
+      } catch (const GuestFault&) {
+        caught = true;
+      }
+      CHECK(caught && Cpu::Current().call_depth() == 0);
+    }
 
     SECTION("setjmp/longjmp cruzando call_guest");
     {

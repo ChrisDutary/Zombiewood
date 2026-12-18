@@ -171,7 +171,15 @@ bool MapLocked(gaddr addr, gsize size, Prot prot) {
       log::Error("GuestMemory::Map: commit(0x{:08x}, 0x{:x}) fallo ({})", hs, he - hs, HostLastError());
       return false;
     }
-    if (host_live) std::memset(g_membase + start, 0, len);
+    // Solo las paginas host que ya estaban vivas pueden tener datos viejos; las demas acaban de confirmarse a cero (y
+    // ponerlas a cero a mano comprometeria la RAM de mapeos grandes).
+    if (host_live) {
+      for (std::uint64_t hp = hs; hp < he; hp += g_host_page) {
+        if (!AnyGuestPageMapped(hp, hp + g_host_page)) continue;
+        const std::uint64_t a = std::max<std::uint64_t>(hp, start), b = std::min<std::uint64_t>(hp + g_host_page, end64);
+        std::memset(g_membase + a, 0, static_cast<std::size_t>(b - a));
+      }
+    }
     SetPages(start, len, prot);
     ApplyHostUnion(hs, he, false);
     return true;
@@ -388,7 +396,8 @@ bool GuestMemory::Protect(gaddr addr, gsize size, Prot prot) {
     if (!g_page_prot[a >> 12] && prot != kProtNone) return false;  // no mapeado
   if (!HostPageIsGuestPage()) {
     SetPages(start, static_cast<std::size_t>(end64 - start), prot);
-    ApplyHostUnion(HostDown(start), HostUp(end64), false);
+    // Una pagina host que se queda sin paginas guest vivas (p. ej. una guarda kProtNone) se libera: no conserva datos.
+    ApplyHostUnion(HostDown(start), HostUp(end64), true);
     return true;
   }
   if (!HostProtect(g_membase + start, static_cast<std::size_t>(end64 - start), prot)) return false;
@@ -406,6 +415,8 @@ bool GuestMemory::IsMapped(gaddr addr, gsize size) {
     if (!g_page_prot[p]) return false;
   return true;
 }
+
+gsize GuestMemory::HostPageSize() { return g_host_page; }
 
 Prot GuestMemory::ProtOf(gaddr addr) { return g_init_ok ? static_cast<Prot>(g_page_prot[addr >> 12]) : kProtNone; }
 

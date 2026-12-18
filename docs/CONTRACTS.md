@@ -72,6 +72,7 @@ gaddr GuestMemory::MapAnywhere(Zone z, gsize size, Prot prot, std::string_view t
 bool  GuestMemory::Unmap(gaddr addr, gsize size);
 bool  GuestMemory::Protect(gaddr addr, gsize size, Prot prot);
 bool  GuestMemory::IsMapped(gaddr addr, gsize size = 1);
+gsize GuestMemory::HostPageSize();                           // host page size after Init(): 4 KiB on x64, 16 KiB on macOS arm64
 ```
 
 `Prot`: `kProtRead|kProtWrite|kProtExec` (`kProtRW`, `kProtRX`…). New pages are zeroed. The `.so` text is mapped
@@ -84,10 +85,14 @@ larger pages (macOS on Apple Silicon: 16 KiB) the permissions are still kept per
 `ProtOf` and the dynarmic memory callbacks see them exactly), and each host page gets the **union** of the permissions of
 its guest pages, so a valid access never faults. The price, only on those hosts: an invalid access that falls inside a
 host page shared with a valid guest page (writing to a read-only page next to a writable one, or touching an unmapped
-4 KiB page or a stack guard page next to a mapped one) is not caught by the hardware: with fastmem (the default) it
+4 KiB page next to a mapped one) is not caught by the hardware: with fastmem (the default) it
 succeeds silently instead of ending in a `GuestFault`, and from host code it does not crash. `ZW_FASTMEM=0` makes guest
 accesses exact again (software page table, slower). To keep this rare, `MapAnywhere`, the heap and stacks start each
 reservation on a host-page boundary there; `Map` at a fixed address (the loader's segments) can share host pages.
+A guard that must fault on its own has to cover whole host pages: guest thread stacks put a guard of
+`max(kPageSize, HostPageSize())` bytes, host-page aligned, below the stack (one 4 KiB page on Windows and Linux, as
+before). A host page left with no live guest page (unmapped, or every guest page set to `kProtNone`) is released and
+comes back zeroed.
 
 ### 1.3 Heap (for T4's `malloc` and for objects the HLE hands to the guest)
 
