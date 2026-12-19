@@ -7,7 +7,7 @@ Linux x86_64 and on macOS with Apple Silicon. This project is **only the executi
 with a custom ELF loader, runs it through a JIT recompiler (dynarmic) and replaces Android with Windows: bionic
 libc/pthread, OpenGL ES 2 (ANGLE on Direct3D 11), audio (SDL2), JNI, video (Media Foundation) and input (keyboard,
 mouse, gamepad → virtual touches on the HUD). The Linux build is the same runtime with the system's OpenGL ES (Mesa) instead
-of ANGLE and no video playback yet; see [`docs/LINUX.md`](docs/LINUX.md). The macOS build uses ANGLE on Metal and
+of ANGLE and FFmpeg for the videos; see [`docs/LINUX.md`](docs/LINUX.md). The macOS build uses ANGLE on Metal and
 AVFoundation for the videos; see [`docs/MACOS.md`](docs/MACOS.md).
 
 > ## ⚠️ The game is not included
@@ -93,8 +93,9 @@ or paste the APK path into the text field), then **Jugar / Play (Enter)**. `--in
   (`$XDG_DATA_HOME/zombiewood`); the tar.gz keeps them next to the binary. `ZOMBIEWOOD_HOME` overrides both.
 - **Requirements:** glibc 2.38+ (Ubuntu 24.04, Fedora 39, Debian 13…), X11 or Wayland, OpenGL ES 3.0 (Mesa or the vendor
   driver). SDL2 is bundled; the OpenGL ES/EGL libraries are the system's.
-- **Known limits:** videos (logo, intro, "movie complete") are skipped for now; there is no *Backend* option (it is
-  Windows-only); tested only under WSL2 (about 20 fps on screen there); physical gamepads and Steam Deck are untested.
+- **Videos** (logo, intro, "movie complete") play with a bundled FFmpeg (LGPL); any key, click or gamepad button skips them.
+- **Known limits:** there is no *Backend* option (it is Windows-only); tested only under WSL2 (about 20 fps on screen
+  there, videos included); physical gamepads and Steam Deck are untested.
   Saves are compatible with the Windows version (copy `saves/`).
 
 Full guide, troubleshooting (FUSE, software rendering, WSL2) and details: [`docs/LINUX.md`](docs/LINUX.md).
@@ -276,10 +277,11 @@ This repository's own code is the runtime (loader, HLE, frontend). It uses, unmo
 | [Boost](https://www.boost.org) (ICL, Variant; headers) | dynarmic dependency | Boost Software License |
 | [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) | gamepad mappings (`gamecontrollerdb.txt`) | zlib |
 | Windows Media Foundation | H.264/AAC videos (Windows) | system component |
+| [FFmpeg](https://ffmpeg.org) 7.1.6 (libavformat, libavcodec, libavutil, libswscale, libswresample; minimal build by `tools/build-ffmpeg-linux.sh`, dynamically linked; Linux only) | H.264/AAC videos (Linux) | LGPL 2.1 or later |
 | [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) | builds the AppImage (packaging tool, not shipped code) | MIT |
 
 The full license texts ship in `licenses/` inside each package (the Linux ones also carry the licenses of the bundled
-SDL2 dependencies). *Zombiewood* is the property of its respective owners
+SDL2 dependencies, and `licenses/ffmpeg.txt` says where the FFmpeg source is and how it was built). *Zombiewood* is the property of its respective owners
 (Gameloft / TechJ5 Games); this project is not affiliated with them, does not redistribute the game's code or data and
 requires a legitimate copy.
 

@@ -93,7 +93,7 @@ Everything below was run for real; what was not exercised is marked **NOT TESTED
 | L7 | Frame rate | ⚠️ ~20 fps on screen (WSLg + Wayland) | D3D12 + X11: the **game loop** runs at 60.0 fps in the movie menu (step 3.1 ms) and 59.9–60.2 in the tutorial (step 5.0–6.4 ms), but nothing is shown on screen. llvmpipe: 11–14 fps (software rendering, expected). WSLg's Wayland backend (`SDL_VIDEODRIVER=wayland`) presented at only ~21 fps in the menu. **Correction (2026-12-17): those X11 figures are the game loop's; the window itself is black there, see L18.** Wayland, checked on screen: 20–21 fps in the tutorial |
 | L8 | Mixed-case paths against the real OBBs / `.bar` files | ✅ OK | the game boots and loads all its data on a case-sensitive file system (ext4); unit checks open/stat/create/unlink/rmdir with different case (`tests/hle_libc`) |
 | L9 | Audio | ⚠️ Partial | SDL device opened (`audio: pista 44100 Hz, 2 canales, PCM16 -> dispositivo SDL`, PulseAudio of WSLg), steady 171–174 KB/s, 0–1 dropouts while loading. **Not verified by ear** |
-| L10 | Videos | ✅ skipped as designed | `video: logo_hd.mp4 saltado (sin reproductor en Linux)`, same for the intro; the game continues |
+| L10 | Videos | ✅ skipped as designed | `video: logo_hd.mp4 saltado (sin reproductor en Linux)`, same for the intro; the game continues. **Superseded:** Linux plays them since the FFmpeg player, see "Linux videos with FFmpeg" below |
 | L11 | Wizard without `zenity`/`kdialog` (typed path) | ✅ OK, seen | 2026-12-17, fresh `<home>`, `PATH` without the tools, driven with `xdotool`: wrong path → error screen → corrected path (quoted) + Enter → installed (13 files, SHA-256 verified, 3.7 s) → Enter → 300 frames, exit 0. **Fixed:** after an error the text field had lost the keyboard focus, so typing and Enter did nothing until it was clicked. Framebuffer captures `wizard2_nodialog_{welcome,error,installing,done}.png`; real window `wizard2_nodialog_window_{welcome,error,done}.png` (GLX) and `wizard2_wayland_window_nodialog.png` |
 | L12 | Wizard with `zenity` 4.0.1 (file dialog) | ✅ OK, seen | 2026-12-17, driven with `xdotool` (dialog on X11, `GSK_RENDERER=cairo`): Enter opens the dialog; Esc returns to the wizard; the button reopens it; APK selected with the mouse + OK → installing → *Cancelar* → error screen → *Elegir otro APK…* → installed (4.5 s) → Enter → 300 frames, exit 0. `wizard2_zenity_{welcome,dialog,dialog_path,installing,error,dialog_retry,done}.png`, `wizard2_wayland_window_zenity.png`. **NOT TESTED:** `kdialog` (not installed), the `.obb` multi-selection dialog, *Ver logs* / *Abrir carpeta de datos* |
 | L13 | Crash report | ✅ OK | `SIGABRT` sent to a running instance → `logs/crash-<date>.txt` (signal, registers, backtrace with `main`, `/proc/self/maps`) and `CIERRE INESPERADO: SIGABRT en libc.so.6+0x98E31 … Informe: logs/crash-….txt` in the log; exit status 134 |
@@ -362,3 +362,34 @@ Linux notes, all under WSLg:
 NOT TESTED with these packages: a person playing by hand, a physical gamepad, audio by ear, a whole scene from start to
 finish, native Linux (only WSL2), the Linux wizard with a typed path or `zenity`, the update notice, and the macOS zip
 (tested separately on the Mac, see above).
+
+## Unreleased — Linux videos with FFmpeg (2026-12-19)
+
+Same PC: Windows 11 and WSL2 Ubuntu 24.04.4 (WSLg), `SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12`; WSLg chose the
+**AMD** integrated GPU (`GL_RENDERER : D3D12 (AMD Radeon(TM) Graphics)`). FFmpeg 7.1.6 built by
+`tools/build-ffmpeg-linux.sh`. Game data installed from the owner's APK into scratch `ZOMBIEWOOD_HOME` folders under the
+WSL home (copies; no save of the owner was used). Screenshots are photos of the real WSLg window taken from Windows with
+`PrintWindow`, in `<dev>\zombiewood-build\qa-linux-videos\`. Keys were sent to that window from Windows
+(`keybd_event`, so they travel through WSLg/Wayland/SDL like a real key press), not typed by a person.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `tools/build-ffmpeg-linux.sh` | ✅ | tarball SHA-256 and GPG signature (FFmpeg release key `FCF9 86EA … D676 58D8`) checked; configure says `License: LGPL version 2.1 or later`; 5 libraries, 4.0 MB, `NEEDED` only each other + libc/libm; no build-machine path in them (`strings`) |
+| Build `linux-release` with `-DZW_FFMPEG_ROOT`, `ctest` | ✅ 8/8 | binary `NEEDED` libavformat/avcodec/avutil/swscale/swresample, RUNPATH exactly `$ORIGIN/lib`, the five `.so` copied to `lib/` |
+| Build `linux-release` without FFmpeg (no `ZW_FFMPEG_ROOT`, no distro FFmpeg), `ctest` | ✅ 8/8 | CMake warning `Sin FFmpeg…`; the game runs, logs `compilado sin FFmpeg` and skips the logo and the intro (exit 0) |
+| Windows `win-release` (own build dir) + `ctest` with `ZW_GAMEDATA` | ✅ 8/8 | the Windows sources are unchanged; this checks the `src/frontend/CMakeLists.txt` edits |
+| Logo at startup, build tree | ✅ seen | `logo_hd.mp4 1136x640 (h264), audio 24000 Hz x2 (aac)`: 282 frames in 11.6 s, 0 audio dropouts; `run1_00..03.png` (logo letterboxed, correct colors) |
+| Intro (first run, `playCinematicAndroid("Intro")`), build tree | ✅ seen | `intro_hd.mp4 1280x720`, audio 48000 Hz x2: 898 frames in 30.2 s, 0 audio dropouts; `run1_10..19.png`; then the tutorial; exit 0 |
+| Skip with a key | ✅ | Space during the logo → `logo_hd.mp4 saltado (263 frames en 10.8 s…)` (`skip_logo_*.png`); Space 10 s into the intro → `intro_hd.mp4 saltado (306 frames en 10.4 s…)`, the tutorial appears and the game loop goes on at 54 fps (`skip_intro_after_00.png`) |
+| Game audio paused and resumed around the videos | ✅ (log) | shared code with Windows (`audio::set_global_paused`); after each video the game's audio stream continues at 170–172 KB/s. **Not heard** |
+| `moviecomplete_hd.mp4` / `moviecomplete_ld.mp4` | ✅ decoded / ⚠️ not at their real point | copied over `logo_hd.mp4` in a scratch copy of `data/`: 1280×720 and 800×480, 314 frames in 10.7 / 10.6 s, 0 audio dropouts. Playing them where the game calls them (after completing scenes) is **NOT TESTED** |
+| Late-frame dropping | ✅ | with llvmpipe the logo kept its 11.5 s (23 frames dropped) and the intro its 30.1 s (239 dropped). Before this was added, one run of the tar.gz took 42.2 s for the 30 s intro (all 898 frames shown, the picture behind the sound) |
+| `tools/package-linux.sh --clean` | ✅ | ctest 8/8; AppImage 11.7 MB and tar.gz 11.1 MB (0.3.1: 10.2 and 9.6 MB; FFmpeg adds about 1.5 MB compressed, 4 MB on disk); FFmpeg checks passed (LGPL, no `--enable-gpl/version3/nonfree`), `licenses/ffmpeg.txt` present; no build path in any file (the only `/root` string is a literal inside the distribution's `libsystemd.so.0`) |
+| AppImage (repackaged after the frame-dropping change), `--appimage-extract-and-run` | ✅ seen | logo 11.6 s, intro 30.2 s (264 of 898 frames dropped: WSLg presented ~21 fps in that run), 0 audio dropouts, exit 0; `appimage_00..13.png` |
+| tar.gz (same), extracted to an empty folder | ✅ seen | logo 11.6 s, intro 30.1 s (259 dropped), 0 audio dropouts, exit 0; `targz_00..13.png`; `lib/libavcodec.so.61` RUNPATH `$ORIGIN` (set by linuxdeploy) |
+
+NOT TESTED: the sound of the videos by ear (the device was opened and fed with 0 dropouts, nobody listened), a person
+skipping with the mouse or a physical gamepad (only the Space key was sent), the "movie complete" video at its real
+point in the game, native Linux outside WSL2, other GPUs/drivers (only Mesa D3D12 on the AMD adapter and llvmpipe), and
+macOS (its code is untouched and was not rebuilt).
+

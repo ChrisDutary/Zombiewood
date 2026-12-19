@@ -1,5 +1,5 @@
 # Codigo comun + una implementacion por plataforma de platform.h (dialogos, informe de cierre, icono/cursor
-# incrustados) y de video.h (Media Foundation en Windows, AVFoundation en macOS; en Linux los videos se saltan).
+# incrustados) y de video.h (Media Foundation en Windows, AVFoundation en macOS; FFmpeg en Linux).
 add_library(zw_frontend STATIC window.cpp game.cpp input.cpp png.cpp
                                settings.cpp setup.cpp menu.cpp saves.cpp cursor.cpp i18n.cpp hud.cpp update_check.cpp)
 target_compile_definitions(zw_frontend PUBLIC ZW_VERSION="${PROJECT_VERSION}")
@@ -20,6 +20,31 @@ else()
                                               "-framework UniformTypeIdentifiers")
   else()
     target_sources(zw_frontend PRIVATE video_linux.cpp platform_linux.cpp)
+    # Videos con FFmpeg (libavformat/libavcodec/libswscale/libswresample) via pkg-config. ZW_FFMPEG_ROOT = prefijo de
+    # tools/build-ffmpeg-linux.sh (compilacion LGPL minima, la que llevan los paquetes); sin el, el FFmpeg del
+    # sistema (libavformat-dev...). Sin ninguno, los videos se saltan, salvo con ZW_REQUIRE_VIDEO=ON (paquetes).
+    set(ZW_FFMPEG_ROOT "" CACHE PATH "Prefijo de tools/build-ffmpeg-linux.sh (vacio = FFmpeg del sistema)")
+    option(ZW_REQUIRE_VIDEO "Fallar si no se encuentra FFmpeg (videos en Linux)" OFF)
+    find_package(PkgConfig)
+    if(ZW_FFMPEG_ROOT)
+      set(ENV{PKG_CONFIG_PATH} "${ZW_FFMPEG_ROOT}/lib/pkgconfig")
+      set(ENV{PKG_CONFIG_LIBDIR} "${ZW_FFMPEG_ROOT}/lib/pkgconfig")  # nunca mezclar con el FFmpeg del sistema
+    endif()
+    if(PkgConfig_FOUND)
+      pkg_check_modules(ZW_FFMPEG IMPORTED_TARGET libavformat libavcodec libavutil libswscale libswresample)
+    endif()
+    if(ZW_FFMPEG_FOUND)
+      target_link_libraries(zw_frontend PRIVATE PkgConfig::ZW_FFMPEG)
+      target_compile_definitions(zw_frontend PRIVATE ZW_HAVE_FFMPEG=1)
+      message(STATUS "Videos: FFmpeg ${ZW_FFMPEG_libavcodec_VERSION} (libavcodec) en ${ZW_FFMPEG_libavcodec_LIBDIR}")
+    elseif(ZW_REQUIRE_VIDEO)
+      message(FATAL_ERROR "No se encuentra FFmpeg (ZW_REQUIRE_VIDEO=ON). Ejecuta tools/build-ffmpeg-linux.sh y pasa "
+                          "-DZW_FFMPEG_ROOT=<prefijo>, o instala libavformat-dev libavcodec-dev libswscale-dev "
+                          "libswresample-dev")
+    else()
+      target_compile_definitions(zw_frontend PRIVATE ZW_HAVE_FFMPEG=0)
+      message(WARNING "Sin FFmpeg: los videos del juego se saltaran (ver docs/BUILD.md, Linux)")
+    endif()
   endif()
   target_link_libraries(zw_frontend PRIVATE ${CMAKE_DL_LIBS})
 
@@ -92,6 +117,20 @@ if(NOT WIN32)
       COMMENT "Copiando gamecontrollerdb.txt (entradas de macOS) al bundle")
   else()
     set_target_properties(zombiewood PROPERTIES BUILD_RPATH "\$ORIGIN/lib")
+    if(ZW_FFMPEG_ROOT AND ZW_FFMPEG_FOUND)
+      # FFmpeg propio: sus .so (con el nombre del SONAME) se copian a lib/ junto al binario y el RUNPATH es solo
+      # $ORIGIN/lib, asi el binario no lleva la ruta del prefijo de quien compila y funciona igual en el build y en el
+      # tar.gz. linuxdeploy los encuentra ahi para el AppImage.
+      set_target_properties(zombiewood PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "\$ORIGIN/lib")
+      file(GLOB _zw_ff_libs "${ZW_FFMPEG_ROOT}/lib/lib*.so.[0-9]" "${ZW_FFMPEG_ROOT}/lib/lib*.so.[0-9][0-9]")
+      if(NOT _zw_ff_libs)
+        message(FATAL_ERROR "No hay bibliotecas de FFmpeg en ${ZW_FFMPEG_ROOT}/lib")
+      endif()
+      add_custom_command(TARGET zombiewood POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:zombiewood>/lib"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_zw_ff_libs} "$<TARGET_FILE_DIR:zombiewood>/lib"
+        COMMENT "Copiando FFmpeg (ZW_FFMPEG_ROOT) a lib/ junto al binario")
+    endif()
   endif()
   # Release empaquetado (tools/package-linux.sh): libstdc++/libgcc estaticos, para depender solo de glibc.
   option(ZW_STATIC_CXX_RUNTIME "Enlazar libstdc++ y libgcc estaticamente (paquetes de release)" OFF)
