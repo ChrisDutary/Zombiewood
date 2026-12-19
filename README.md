@@ -281,7 +281,8 @@ This repository's own code is the runtime (loader, HLE, frontend). It uses, unmo
 | [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) | builds the AppImage (packaging tool, not shipped code) | MIT |
 
 The full license texts ship in `licenses/` inside each package (the Linux ones also carry the licenses of the bundled
-SDL2 dependencies, and `licenses/ffmpeg.txt` says where the FFmpeg source is and how it was built). *Zombiewood* is the property of its respective owners
+SDL2 dependencies, and `licenses/ffmpeg.txt` says how FFmpeg was built; its exact source, `ffmpeg-<version>.tar.xz`, is attached to every
+release). *Zombiewood* is the property of its respective owners
 (Gameloft / TechJ5 Games); this project is not affiliated with them, does not redistribute the game's code or data and
 requires a legitimate copy.
 

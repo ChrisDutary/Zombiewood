@@ -393,3 +393,13 @@ skipping with the mouse or a physical gamepad (only the Space key was sent), the
 point in the game, native Linux outside WSL2, other GPUs/drivers (only Mesa D3D12 on the AMD adapter and llvmpipe), and
 macOS (its code is untouched and was not rebuilt).
 
+### FFmpeg source next to the packages (2026-12-19)
+
+Same WSL2 machine. `tools/package-linux.sh` (non-clean build dir) with the changed scripts: the old FFmpeg prefix
+(layout 1) was rebuilt automatically, which now keeps the tarball in `<prefix>/src/`; ctest 8/8; the dist folder got
+`ffmpeg-7.1.6.tar.xz` (11,104,116 bytes) and `ffmpeg-7.1.6.tar.xz.sha256`; `sha256sum -c` on it says OK
+(`d1406dea…e4ed17f`, the pinned value); `licenses/ffmpeg.txt` in the tar.gz names the tarball and the release page.
+Negative checks with `--skip-build` on a copy of the prefix: a tarball with one extra byte → `does not match the SHA-256
+pinned…`, exit 1; a missing tarball → `missing …/src/ffmpeg-7.1.6.tar.xz`, exit 1. Publishing to a real GitHub release:
+**NOT TESTED** (nothing is uploaded until the owner approves 0.4.0). The game itself was not re-run (no code change).
+

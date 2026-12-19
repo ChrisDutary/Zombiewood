@@ -3,6 +3,7 @@
 # produces
 #   Zombiewood-Linux-x86_64-<version>.AppImage   (+ .sha256)
 #   Zombiewood-Linux-x86_64-<version>.tar.gz     (+ .sha256)   portable folder: data lives next to the binary
+#   ffmpeg-<ffmpeg version>.tar.xz               (+ .sha256)   exact source of the bundled FFmpeg (LGPL), for the release
 #
 # Same rules as tools/package.ps1: the packages NEVER contain game data (the script fails if it finds any), and
 # they ship LICENSE.txt, licenses/, readme.txt and README.md. SDL2 and its dependencies are bundled, and so is the
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
     --dist-dir) dist_dir="$2"; shift ;;
     --build-dir) build_dir="$2"; shift ;;
     --ffmpeg-dir) ffmpeg_dir="$2"; shift ;;
-    -h|--help) sed -n '2,21p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -114,6 +115,19 @@ for d in "$stage" "$appdir"; do
   done
 done
 rm -rf "$appdir" "$stage" "$appimage" "$tarball" "$appimage.sha256" "$tarball.sha256"
+
+# FFmpeg source (LGPL): the exact tarball the bundled libraries were built from goes next to the packages, verified
+# against the SHA-256 pinned in tools/build-ffmpeg-linux.sh.
+ffmpeg_sha256="$(sed -n 's/^sha256="\([0-9a-f]*\)".*/\1/p' "$root/tools/build-ffmpeg-linux.sh")"
+ffmpeg_src_name="ffmpeg-$ffmpeg_version.tar.xz"
+ffmpeg_src="$ffmpeg_dir/src/$ffmpeg_src_name"
+[ -f "$ffmpeg_src" ] || { echo "missing $ffmpeg_src (run tools/build-ffmpeg-linux.sh)" >&2; exit 1; }
+echo "$ffmpeg_sha256  $ffmpeg_src" | sha256sum -c - > /dev/null \
+  || { echo "$ffmpeg_src does not match the SHA-256 pinned in tools/build-ffmpeg-linux.sh" >&2; exit 1; }
+grep -q "$ffmpeg_src_name, published next to" "$ffmpeg_license" \
+  || { echo "$ffmpeg_license is outdated (rebuild it: tools/build-ffmpeg-linux.sh)" >&2; exit 1; }
+cp "$ffmpeg_src" "$dist_dir/$ffmpeg_src_name"
+(cd "$dist_dir" && echo "$ffmpeg_sha256  $ffmpeg_src_name" > "$ffmpeg_src_name.sha256" && sha256sum -c "$ffmpeg_src_name.sha256" > /dev/null)
 
 # ---- 3. Documentation and licenses shared by both packages ----
 docs="$dist_dir/docs-stage"
@@ -235,3 +249,6 @@ for f in "$appimage" "$tarball"; do
   printf '%-9s: %s  (%s bytes)\n' "Package" "$f" "$(stat -c %s "$f")"
   printf '%-9s: %s\n' "SHA-256" "$(cut -d' ' -f1 "$f.sha256")"
 done
+printf '%-9s: %s  (%s bytes, attach it to the release too)\n' "Source" "$dist_dir/$ffmpeg_src_name" \
+  "$(stat -c %s "$dist_dir/$ffmpeg_src_name")"
+printf '%-9s: %s\n' "SHA-256" "$ffmpeg_sha256"

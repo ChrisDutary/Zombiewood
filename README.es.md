@@ -286,7 +286,7 @@ El código propio de este repositorio es el runtime (cargador, HLE, frontend). U
 | [FFmpeg](https://ffmpeg.org) 7.1.6 (libavformat, libavcodec, libavutil, libswscale, libswresample; compilación mínima de `tools/build-ffmpeg-linux.sh`, enlazada dinámicamente; solo Linux) | vídeos H.264/AAC (Linux) | LGPL 2.1 o posterior |
 | [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) | genera el AppImage (herramienta de empaquetado, no se distribuye) | MIT |
 
-Los textos de licencia completos viajan en `licenses/` dentro de cada paquete (los de Linux incluyen también las de las dependencias de SDL2 empaquetadas, y `licenses/ffmpeg.txt` indica dónde está el código fuente de FFmpeg y cómo se compiló). *Zombiewood* es propiedad de sus respectivos titulares
+Los textos de licencia completos viajan en `licenses/` dentro de cada paquete (los de Linux incluyen también las de las dependencias de SDL2 empaquetadas, y `licenses/ffmpeg.txt` indica cómo se compiló FFmpeg; su código fuente exacto, `ffmpeg-<versión>.tar.xz`, va adjunto a cada release). *Zombiewood* es propiedad de sus respectivos titulares
 (Gameloft / TechJ5 Games); este proyecto no está afiliado a ellos, no redistribuye el código ni los datos del juego y requiere una copia legítima.
 
 ## Legal

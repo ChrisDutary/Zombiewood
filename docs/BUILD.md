@@ -281,7 +281,8 @@ when they are **dynamically linked** and shipped with their license, their sourc
 release key when it was pinned), configures it with `--disable-everything` plus only the mov demuxer, the h264/aac
 decoders and parsers and the file protocol, no external libraries (`--disable-autodetect`) and no programs, refuses a
 configuration that is not LGPL, and writes `share/licenses/ffmpeg/ffmpeg.txt` (license, source URL, SHA-256 and the exact
-configure line), which the packages ship as `licenses/ffmpeg.txt`. The result is five unmodified shared libraries of
+configure line), which the packages ship as `licenses/ffmpeg.txt`; the tarball itself is published with each release
+(see [Packaging](#packaging)). The result is five unmodified shared libraries of
 about 4 MB with no dependencies beyond glibc, which fits both the AppImage and the tar.gz (linuxdeploy picks them up from
 `lib/`). The libraries embed their configure line, so the script configures with the neutral prefix
 `/opt/zombiewood-ffmpeg` and installs through a staging folder: no path of the build machine ends up in them.
@@ -304,13 +305,17 @@ tools/package-linux.sh --skip-build   # only repackage what is already in the bu
 ```
 
 Output (by default in `$HOME/zw/dist/`): `Zombiewood-Linux-x86_64-<version>.AppImage` and
-`Zombiewood-Linux-x86_64-<version>.tar.gz`, each with a `.sha256`, plus the staging folders `AppDir/` and
-`Zombiewood-Linux-x86_64/`. Options: `--dist-dir`, `--build-dir`, `--ffmpeg-dir`, `--clean`, `--skip-build`, `--skip-tests`.
+`Zombiewood-Linux-x86_64-<version>.tar.gz`, each with a `.sha256`, `ffmpeg-<ffmpeg version>.tar.xz` + `.sha256` (the
+source of the bundled FFmpeg, see below), plus the staging folders `AppDir/` and `Zombiewood-Linux-x86_64/`. Options: `--dist-dir`, `--build-dir`, `--ffmpeg-dir`, `--clean`, `--skip-build`, `--skip-tests`.
 
 - FFmpeg: the script runs `tools/build-ffmpeg-linux.sh` (does nothing if it is already built; `--ffmpeg-dir` picks
   the prefix) and configures with `-DZW_FFMPEG_ROOT=… -DZW_REQUIRE_VIDEO=ON`. It fails if the binary is not linked with
   FFmpeg, if its RUNPATH is not exactly `$ORIGIN/lib`, or if any of the five bundled FFmpeg libraries is missing, is not
   "LGPL version 2.1 or later" or was configured with `--enable-gpl`, `--enable-version3` or `--enable-nonfree`.
+- FFmpeg source: `tools/build-ffmpeg-linux.sh` keeps the verified tarball in `<prefix>/src/`, and the script copies it
+  to the dist folder as `ffmpeg-<version>.tar.xz` with a `.sha256`, after checking it again against the SHA-256 pinned
+  in `tools/build-ffmpeg-linux.sh`. It fails if the tarball is missing or does not match, or if `licenses/ffmpeg.txt` is
+  from an older prefix that does not point to it (a prefix built before this change is rebuilt automatically).
 - The AppImage is built with [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) (downloaded once into
   `<dist>/tools/`). It bundles SDL2 and its dependencies (PulseAudio client, libdecor, xkbcommon, X11 extension
   libraries…) and **excludes** `libGLESv2`/`libEGL`/`libGLdispatch`, glibc and the base X11/Wayland libraries, which must
@@ -379,7 +384,8 @@ that console, so the output of `--install`, `--load-only`, etc. still shows ther
 1. Date the version in `CHANGELOG.md`, merge into `main`, and build the packages from that commit with the three scripts
    (`tools/package.ps1` on Windows, `tools/package-linux.sh` on Linux, `tools/package-macos.sh` on a Mac).
 2. Tag that commit `vX.Y.Z` and create **one** GitHub release with the Windows zip, the AppImage, the tar.gz, the macOS
-   zip (`Zombiewood-macOS-arm64-X.Y.Z.zip`) and their `.sha256` files. The notes explain how to update on each system
+   zip (`Zombiewood-macOS-arm64-X.Y.Z.zip`), the FFmpeg source `ffmpeg-<ffmpeg version>.tar.xz` written by
+   `tools/package-linux.sh` (LGPL source of the libraries bundled on Linux), and their `.sha256` files. The notes explain how to update on each system
    without losing the saved game, and on macOS how to open the app the first time ([`MACOS.md`](MACOS.md#installing-end-users)). Releases have been marked as *pre-release* so far, so GitHub has no "latest" release: link to the
    Releases page instead.
 3. The in-game notice (`src/frontend/update_check.cpp`) uses the first release GitHub lists that is not a draft and whose

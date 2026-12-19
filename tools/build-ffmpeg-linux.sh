@@ -5,7 +5,8 @@
 # h264 and aac decoders and parsers, the file protocol, libswscale and libswresample. No GPL or non-free parts, no
 # external libraries, no programs: the result is LGPL-2.1-or-later shared libraries (libavformat, libavcodec,
 # libavutil, libswscale, libswresample) that tools/package-linux.sh bundles next to the binary (dynamic linking, as the
-# LGPL allows for an MIT program). The source tarball is pinned by SHA-256.
+# LGPL allows for an MIT program). The source tarball is pinned by SHA-256 and kept in <prefix>/src/, from where
+# tools/package-linux.sh publishes it next to the packages (the LGPL source for each Linux release).
 #
 # Usage: tools/build-ffmpeg-linux.sh [--prefix DIR] [--jobs N]
 #   Default prefix: $HOME/zw/ffmpeg/<version>. Does nothing if that prefix is already complete.
@@ -23,7 +24,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --prefix) prefix="$2"; shift ;;
     --jobs) jobs="$2"; shift ;;
-    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -41,7 +42,9 @@ config=(
   --enable-swscale --enable-swresample
 )
 
-if [ -f "$prefix/.zw-ffmpeg-ok" ]; then
+# Bumped when the layout of the prefix changes (2: keeps the source tarball in src/), so older prefixes are rebuilt.
+layout=2
+if [ "$(cat "$prefix/.zw-ffmpeg-ok" 2>/dev/null)" = "$layout" ]; then
   echo "FFmpeg $version already in $prefix"
   exit 0
 fi
@@ -71,6 +74,10 @@ make -C "$src" install DESTDIR="$work/stage" > /dev/null
 mkdir -p "$(dirname "$prefix")"
 mv "$work/stage$neutral" "$prefix"
 sed -i "s|$neutral|$prefix|g" "$prefix"/lib/pkgconfig/*.pc
+# The exact source these libraries were built from (tools/package-linux.sh publishes it with the release).
+mkdir -p "$prefix/src"
+cp "$work/ffmpeg.tar.xz" "$prefix/src/ffmpeg-$version.tar.xz"
+(cd "$prefix/src" && echo "$sha256  ffmpeg-$version.tar.xz" > "ffmpeg-$version.tar.xz.sha256")
 
 # License and build information, shipped as licenses/ffmpeg.txt.
 lic="$prefix/share/licenses/ffmpeg"
@@ -84,7 +91,9 @@ cp "$src/COPYING.LGPLv2.1" "$src/LICENSE.md" "$lic/"
   echo "components, and dynamically linked: they are the separate lib{avformat,avcodec,avutil,swscale,swresample}.so.*"
   echo "files in the lib/ folder, and you may replace them with your own compatible build."
   echo
-  echo "Source code: $url"
+  echo "Source code: ffmpeg-$version.tar.xz, published next to the Zombiewood Linux packages of each release on"
+  echo "https://github.com/ChrisDutary/Zombiewood/releases (with ffmpeg-$version.tar.xz.sha256). It is the unmodified"
+  echo "upstream tarball, also available from $url"
   echo "SHA-256 of that file: $sha256"
   echo "Built with tools/build-ffmpeg-linux.sh from the Zombiewood repository (https://github.com/ChrisDutary/Zombiewood):"
   echo "  ./configure --prefix=$neutral ${config[*]}"
@@ -95,6 +104,6 @@ cp "$src/COPYING.LGPLv2.1" "$src/LICENSE.md" "$lic/"
   echo "------------------------------------------------------------------------------------------------------------"
   cat "$src/COPYING.LGPLv2.1"
 } > "$lic/ffmpeg.txt"
-touch "$prefix/.zw-ffmpeg-ok"
+echo "$layout" > "$prefix/.zw-ffmpeg-ok"
 echo "FFmpeg $version installed in $prefix"
 ls "$prefix/lib"

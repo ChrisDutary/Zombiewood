@@ -23,6 +23,9 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 - `tools/package-linux.sh` builds that FFmpeg if needed, bundles its five libraries in `lib/` (dynamic linking, about
   4 MB) with `licenses/ffmpeg.txt`, and fails if they are missing, not LGPL, or the binary has a RUNPATH other than
   `$ORIGIN/lib`. New option `--ffmpeg-dir`.
+- The exact FFmpeg source tarball (`ffmpeg-7.1.6.tar.xz`, checked against the pinned SHA-256) is written next to the
+  Linux packages with its `.sha256`, to be attached to every release; `licenses/ffmpeg.txt`, `docs/LINUX.md` and the
+  Linux `readme.txt` point to it.
 
 ### Changed
 - `docs/QA.md`: QA of the 0.3.1 Windows and Linux packages built from `aed2450`, and of the Linux videos.

@@ -80,7 +80,8 @@ Follow [Publishing a release](docs/BUILD.md#publishing-a-release). In addition:
 - One GitHub release per version, for Windows, Linux and macOS together, marked as **pre-release**, with tag `vX.Y.Z`. Test
   builds must have `-test` in the tag, or the update notice offers them to every user.
 - Assets: `Zombiewood-Windows-x64-X.Y.Z.zip`, `Zombiewood-Linux-x86_64-X.Y.Z.AppImage`,
-  `Zombiewood-Linux-x86_64-X.Y.Z.tar.gz` and `Zombiewood-macOS-arm64-X.Y.Z.zip`, each with its `.sha256`.
+  `Zombiewood-Linux-x86_64-X.Y.Z.tar.gz`, `Zombiewood-macOS-arm64-X.Y.Z.zip` and the FFmpeg source
+  `ffmpeg-<version>.tar.xz` from `tools/package-linux.sh` (LGPL source of the Linux libraries), each with its `.sha256`.
 - The notes say what changed, the known issues, and how to update on each system **without losing the saved game**.
 
 ## Fixed rules

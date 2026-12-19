@@ -23,6 +23,13 @@ SDL2 and its dependencies, and a minimal LGPL build of FFmpeg for the videos (`l
 `libavcodec.so.61`, `libavutil.so.59`, `libswscale.so.8`, `libswresample.so.5`; about 4 MB), are bundled in both packages. The OpenGL ES / EGL libraries, glibc and the base X11/Wayland
 libraries are always the system's.
 
+**FFmpeg source code.** FFmpeg is LGPL-2.1-or-later. Each release that ships Linux packages also carries
+`ffmpeg-<version>.tar.xz` (+ `.sha256`): the exact, unmodified upstream source the bundled libraries were built from
+(`sha256sum -c ffmpeg-<version>.tar.xz.sha256`). `licenses/ffmpeg.txt`, inside both packages, gives its SHA-256, the
+upstream URL and the exact `configure` line used by `tools/build-ffmpeg-linux.sh`, so you can rebuild the libraries and
+replace the ones in `lib/` (AppImage: extract it with `--appimage-extract`) with your own compatible build. You do not
+need the tarball to play.
+
 ## Downloads
 
 From the [Releases](https://github.com/ChrisDutary/Zombiewood/releases) page. 0.3.0 is the first version published for Linux.
@@ -32,7 +39,8 @@ From the [Releases](https://github.com/ChrisDutary/Zombiewood/releases) page. 0.
 | `Zombiewood-Linux-x86_64-<version>.AppImage` | most users: one file, no installation | `~/.local/share/zombiewood` |
 | `Zombiewood-Linux-x86_64-<version>.tar.gz` | a portable folder, like the Windows zip | next to the `zombiewood` binary |
 
-Each one has a `.sha256` file next to it: `sha256sum -c Zombiewood-Linux-x86_64-<version>.AppImage.sha256`.
+Each one has a `.sha256` file next to it (the release also lists `ffmpeg-<version>.tar.xz`, the FFmpeg source; see
+above): `sha256sum -c Zombiewood-Linux-x86_64-<version>.AppImage.sha256`.
 
 ## Using the AppImage
 
