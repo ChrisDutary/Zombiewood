@@ -57,7 +57,7 @@ if [ "$skip_build" -eq 0 ]; then
     rm -rf "$build_dir"
   fi
   echo "== FFmpeg (videos): $ffmpeg_dir"
-  "$root/tools/build-ffmpeg-linux.sh" --prefix "$ffmpeg_dir"
+  bash "$root/tools/build-ffmpeg-linux.sh" --prefix "$ffmpeg_dir"
   echo "== Configuring (preset linux-release)"
   (cd "$root" && cmake --preset linux-release -B "$build_dir" -DZW_STATIC_CXX_RUNTIME=ON \
      -DZW_FFMPEG_ROOT="$ffmpeg_dir" -DZW_REQUIRE_VIDEO=ON)
