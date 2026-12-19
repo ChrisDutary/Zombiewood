@@ -6,10 +6,12 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
 
+#include "core/clock.h"
 #include "core/log.h"
 #include "cpu/cpu.h"
 #include "cpu/hle.h"
@@ -237,6 +239,14 @@ int main() {
       CHECK_EQ(call_static(G, "getNumberOfCPUCores", "()I").AsInt(), 4);
       CHECK(call_static(G, "GetPhoneCPUFreq", "()F").AsFloat() == 1900000.0);
       CHECK(call_static(G, "GetCurrentTime", "()J").AsInt() > 1600000000000LL);
+      {  // --clock-offset (issue #12): GetCurrentTime y System.currentTimeMillis siguen al reloj desplazado
+        const long long t0 = call_static(G, "GetCurrentTime", "()J").AsInt();
+        zw::clock::SetWallOffset(86400);
+        const long long t1 = call_static(G, "GetCurrentTime", "()J").AsInt();
+        const long long t2 = call_static("java/lang/System", "currentTimeMillis", "()J").AsInt();
+        zw::clock::SetWallOffset(0);
+        CHECK(std::llabs(t1 - t0 - 86400000LL) < 5000 && std::llabs(t2 - t0 - 86400000LL) < 5000);
+      }
       CHECK_EQ(call_static(G, "keepScreenOn", "(Z)Z", {jni::Value::Bool(true)}).AsInt(), 1);
       const char* SU = "com/gameloft/android/ANMP/GloftZOHM/GLUtils/SUtils";
       CHECK(str(call_static(SU, "getPreferenceString", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",

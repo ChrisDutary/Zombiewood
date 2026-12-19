@@ -7,6 +7,7 @@
 #include <string>
 #include <thread>
 
+#include "core/clock.h"
 #include "core/platform.h"
 #include "hle/libc/internal.h"
 
@@ -19,9 +20,7 @@ struct GTm {
 };
 static_assert(sizeof(GTm) == 44);
 
-std::int64_t NowUs() {
-  return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-}
+std::int64_t NowUs() { return clock::WallNowUs(); }  // reloj de pared (+ --clock-offset, solo QA)
 std::int64_t MonoNs() {
   return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }

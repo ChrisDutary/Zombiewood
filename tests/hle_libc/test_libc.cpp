@@ -10,6 +10,7 @@
 #include <string>
 #include <thread>
 
+#include "core/clock.h"
 #include "core/log.h"
 #include "cpu/cpu.h"
 #include "cpu/hle.h"
@@ -299,6 +300,18 @@ static void TestTime() {
   const gaddr tv = Buf(8);
   CHECK(C<int>("gettimeofday", tv, 0) == 0 && mem::R32(tv) > 1600000000u);
   CHECK(C<int>("clock_gettime", 1, tv) == 0);
+  CHECK(std::abs(C<int>("time", 0) - static_cast<int>(std::time(nullptr))) < 5);
+  // --clock-offset (issue #12): desplaza el reloj de pared (time, gettimeofday, CLOCK_REALTIME), no el monotono.
+  const int mono0 = (C<int>("clock_gettime", 1, tv), static_cast<int>(mem::R32(tv)));
+  zw::clock::SetWallOffset(2 * 86400 + 3600);
+  CHECK(zw::clock::WallOffset() == 2 * 86400 + 3600);
+  CHECK(std::abs(C<int>("time", 0) - static_cast<int>(std::time(nullptr)) - (2 * 86400 + 3600)) < 5);
+  CHECK(C<int>("gettimeofday", tv, 0) == 0 && std::abs(static_cast<int>(mem::R32(tv)) - static_cast<int>(std::time(nullptr)) - (2 * 86400 + 3600)) < 5);
+  CHECK(C<int>("clock_gettime", 0, tv) == 0 && std::abs(static_cast<int>(mem::R32(tv)) - static_cast<int>(std::time(nullptr)) - (2 * 86400 + 3600)) < 5);
+  CHECK(C<int>("clock_gettime", 1, tv) == 0 && std::abs(static_cast<int>(mem::R32(tv)) - mono0) < 5);
+  zw::clock::SetWallOffset(-86400);
+  CHECK(std::abs(C<int>("time", 0) - static_cast<int>(std::time(nullptr)) + 86400) < 5);
+  zw::clock::SetWallOffset(0);
   CHECK(std::abs(C<int>("time", 0) - static_cast<int>(std::time(nullptr))) < 5);
   CHECK(C<double>("difftime", 10, 4) == 6.0);
   CHECK(C<gaddr>("strptime", S("Thu, 01 Jan 2015 10:20:30 GMT"), S("%a, %d %b %Y %H:%M:%S GMT"), tm) != 0);

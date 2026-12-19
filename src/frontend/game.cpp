@@ -24,6 +24,7 @@
 #include <thread>
 #include <vector>
 
+#include "core/clock.h"
 #include "core/config.h"
 #include "core/log.h"
 #include "core/paths.h"
@@ -274,6 +275,13 @@ class GlThread {
       last_raw_[0] = gs.level;
       last_raw_[1] = gs.loaded;
       last_raw_[2] = gs.pause_flag;
+    }
+    if (const hud::DailyBonus db = hud::ReadDailyBonus();
+        db.valid && (db.claim != last_daily_[0] || db.start != last_daily_[1] || db.day != last_daily_[2])) {
+      log::Info("daily pot: giro={} inicio={} dia={} (DAY {})", db.claim, db.start, db.day, db.day + 1);
+      last_daily_[0] = db.claim;
+      last_daily_[1] = db.start;
+      last_daily_[2] = db.day;
     }
     if (gs.in_level) {
       const bool hide = s_.hud_sticks == "hide" ||
@@ -867,19 +875,65 @@ class GlThread {
         }
       }
     }
-    // Cierre ordenado: como onPause de Android (el juego guarda la partida al pausar).
+    SaveOnQuit();
+    // Cierre ordenado: como onPause de Android.
     if (!paused_) {
       try {
         SetPaused(true);
       } catch (const GuestExit&) {
       }
     }
-    // El juego guarda al pausar: copia de seguridad de lo que acaba de sobrescribir.
+    // Copia de seguridad de lo que el juego acaba de sobrescribir (SaveOnQuit).
     if (backup_) {
       backup_->Poll();
       backup_->Poll();
     }
     log::Info("bucle de juego terminado tras {} frames", frame_);
+  }
+
+  // Issue #12. El juego solo escribe zomb.dat (Daily Pot, tienda, notificaciones...) y vuelve a escribir player.dat desde
+  // Application::Save: al terminar una escena, subir de nivel, salir de la tienda, "Collect" y su propio dialogo de salida
+  // (GSMainMenu::OnSetGameData: Application::Save + nativeExit). Pausar NO guarda. En Android el proceso sigue vivo en
+  // segundo plano; aqui cerrar la ventana termina el proceso y se perdia lo hecho en el menu (el giro del Daily Pot y su
+  // premio). Todos los cierres del port (ventana, Alt+F4, Cmd+Q/Dock, SIGINT/SIGTERM via SDL_QUIT, menu F1, --frames,
+  // script) terminan el bucle aqui; la salida del propio juego lanza GuestExit y no pasa por aqui (ya guardo el juego).
+  // Una sola vez y solo fuera de escena (ZombiesGame+0x1c4 == 0, la condicion de CMenu::Update para el Daily Pot):
+  // en mitad de una escena no se guarda, como en el original. Application::Save hace sus propias comprobaciones
+  // (Application+0x11f70: guardado activo; no guarda un perfil nuevo sin progreso).
+  void SaveOnQuit() {
+    if (saved_on_quit_) return;
+    saved_on_quit_ = true;
+    const hud::GameState gs = hud::Read();
+    if (!gs.valid || frame_ == 0) {
+      log::Info("cierre: sin guardar (el juego no ha arrancado)");
+      return;
+    }
+    if (gs.level != 0) {
+      log::Info("cierre: sin guardar (escena en curso, como en el juego original)");
+      return;
+    }
+    static const gaddr app_sym = loader::FindSymbol("_ZN13SingletonFastI11ApplicationE10s_instanceE");
+    static const gaddr save_fn = loader::FindSymbol("_ZN11Application4SaveEb");
+    const gaddr app = app_sym && GuestMemory::IsMapped(app_sym, 4) ? mem::R32(app_sym) : 0;
+    if (!app || !save_fn || !GuestMemory::IsMapped(app + 0x11f70, 1)) {
+      log::Warn("cierre: sin guardar (no se encontro Application::Save)");
+      return;
+    }
+    const unsigned enabled = mem::R8(app + 0x11f70);
+    if (!enabled) {
+      log::Info("cierre: sin guardar (el juego aun no tiene el guardado activo)");
+      return;
+    }
+    const auto t0 = Clock::now();
+    try {
+      const auto r = zw::call_guest<std::uint32_t>(save_fn, app, 0u);
+      log::Info("cierre: Application::Save(false) -> {} ({} ms)", r,
+                std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t0).count());
+    } catch (const GuestExit& e) {
+      log::Warn("cierre: el juego llamo a exit({}) al guardar", e.code);
+    } catch (const GuestFault& f) {
+      log::Error("cierre: fallo del guest al guardar:\n{}", f.what());
+    }
   }
 
   Settings s_;  // copia propia: el menu la edita
@@ -901,6 +955,8 @@ class GlThread {
   static constexpr int kSticksVisible = 0, kSticksHidden = 1;
   bool was_in_level_ = false, sticks_hidden_ = false;
   unsigned last_raw_[3] = {};
+  unsigned last_daily_[3] = {~0u, ~0u, ~0u};
+  bool saved_on_quit_ = false;
   Clock::time_point sticks_applied_{};
   Clock::time_point next_frame_;
   std::deque<std::string> cmds_;
@@ -955,6 +1011,11 @@ void ReportUnimplemented() {
 int RunGame(const GameOptions& opt) {
   Settings s = Settings::Load(&opt);
   log::Info("Zombiewood - home: {}", paths::Home().string());
+  if (opt.clock_offset) {
+    clock::SetWallOffset(opt.clock_offset);
+    log::Warn("--clock-offset: el reloj del juego va desplazado {} s ({:.2f} dias); solo para pruebas", opt.clock_offset,
+              static_cast<double>(opt.clock_offset) / 86400.0);
+  }
 
   // Mandos (v0.2.2). "auto": driver HIDAPI de SDL (DualSense/DualShock/Switch Pro nativos). "compat": sin HIDAPI
   // (RawInput/XInput/DirectInput); util si otra app (Steam, DS4Windows) tiene el mando "secuestrado" y no llegan
