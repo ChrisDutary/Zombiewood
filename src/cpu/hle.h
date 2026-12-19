@@ -137,6 +137,9 @@ std::vector<std::pair<std::string, std::uint64_t>> CallCounts();
 // parchea su entrada con un salto al stub de `name`. `fn` lleva el bit 0 si es Thumb.
 // Necesita >= 12 bytes de funcion (16 si es Thumb y no esta alineada a 4).
 bool HookGuestFunction(gaddr fn, std::string_view name);
+// Deshace HookGuestFunction: restaura los bytes originales de `fn` (con o sin el bit Thumb). false si `fn` no
+// estaba parcheada. Llamar cuando ningun hilo guest pueda estar ejecutando esa funcion (p. ej. entre frames).
+bool UnhookGuestFunction(gaddr fn);
 
 namespace detail {
 using ::zw::detail::is_gptr;

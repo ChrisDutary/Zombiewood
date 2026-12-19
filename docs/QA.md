@@ -362,3 +362,40 @@ Linux notes, all under WSLg:
 NOT TESTED with these packages: a person playing by hand, a physical gamepad, audio by ear, a whole scene from start to
 finish, native Linux (only WSL2), the Linux wizard with a typed path or `zenity`, the update notice, and the macOS zip
 (tested separately on the Mac, see above).
+
+## 0.4.0 — hide online features and "Coming soon" in MULTIPLAYER (issue #3, 2026-12-19)
+
+Built from the `ChrisDutary/issue3-coming-soon` branch (on `cfcc16a`), not packaged. Same PC: **Windows 11** (build
+26300) with the NVIDIA RTX 3060 Laptop GPU (ANGLE on Direct3D 11), and **WSL2 Ubuntu** with WSLg and
+`SDL_VIDEODRIVER=wayland`. Every run used a scratch `ZOMBIEWOOD_HOME` holding a **copy** of a save: two earlier QA copies
+(150 coins / 37 % with the tutorial finished, and 555 coins / 3 % in the tutorial) and a copy of the owner's save; the
+originals were not opened. Input came from the port's `--control` commands (`tap`, `key 4`, `sdlkey Escape`, `pad b`),
+except the F1 menu, which was clicked with the real mouse on Windows. Nobody played by hand. Screenshots are the game's
+image (`shot`), stored in `<dev>\issue3-work\`, outside the repository.
+
+| Test | Windows | Linux | Notes |
+|---|---|---|---|
+| Build and `ctest` | ✅ 8/8 | ✅ 8/8 | Windows: `win-release` with a user preset. Linux: the same sources configured with Ninja and `-DCMAKE_BUILD_TYPE=Release`. Includes the new `UnhookGuestFunction` test |
+| Main menu | ✅ | ✅ | before (Windows): LIVE and the green Gameloft logo at the top; after (both): both gone, MULTIPLAYER, the `+` buttons and the rest unchanged |
+| MULTIPLAYER, game in English | ✅ | ✅ | "COMING SOON" / "A new multiplayer mode is on its way." in the game's message window, no Facebook / LIVE / Google+ window |
+| MULTIPLAYER, game in Spanish | ✅ | — | the game's language set to Spanish from its own Settings → Language (owner's save copy): "PRÓXIMA-MENTE" / "Estamos preparando un modo multijugador nuevo.", log `idioma del juego ES` |
+| Close the notice | ✅ | ✅ | Windows: a click outside, the X, `Esc` and `pad b`; each one closes it through the game (log `aviso cerrado` right after `tecla Android 4`) and both posters are opaque again. Linux: `pad b` the same way, and `Esc` (see below) |
+| Back after the notice | ✅ | ✅ | after the notice, one Back closes the settings, the same as with the option off and in a fresh session. An earlier build that hid the window by hand needed two Backs; fixed |
+| Settings | ✅ | ✅ | no Support, Privacy Policy or Connect (both); on Windows, taps on their old places do nothing and nothing calls `openBrowser`. Language page and Sounds still work |
+| Pause menu | ✅ | — | no Gameloft LIVE and no Customer Support; with the option off both are back |
+| Movie screen, missions, Daily Jackpot | ✅ | ✅ Jackpot | no LIVE or Gameloft logo (Linux: only the Daily Jackpot, before and after). The Daily Jackpot has its own copy of the bar (seen first on Linux), now hidden too |
+| F1 toggle while running | ✅ | ✅ | Windows: real clicks on *Ocultar funciones en línea* in Spanish and English: off brings back LIVE and Customer Support at once, on hides them again. Linux: started with the option off: the original buttons are there |
+| Tutorial | ✅ | — | on the 555-coin copy, scene 1 completed with scripted keyboard input; the step that only allows MULTIPLAYER was skipped on the main menu (log `tutorial grupo 3 paso 32 ... saltado al paso 34`), then Continue, the settings and MULTIPLAYER worked. After restarting, the save had the tutorial at step 75 (finished) |
+
+Linux notes:
+
+- After the Daily Jackpot is closed with its X, the next Back is swallowed by the game: with the option **off**, the
+  settings needed two Backs too. With the option on, that Back is the one sent to close the notice, so the notice
+  stayed open and the port closed it by hand after 30 frames (log `el juego no cerro el aviso con Atras; cerrado a
+  mano`). Afterwards one Back closed the settings. This path was only seen on Linux, because the jackpot showed up
+  there.
+- The Daily Jackpot also ignores the first Back right after it opens (the original game does the same).
+
+NOT TESTED: a physical gamepad (only `pad b` commands), a person playing by hand, 4:3 and ultrawide windows, the game in
+languages other than English and Spanish, the challenge notice `Popups.arena_notification` (left as it is), opening the
+save with 0.3.1 afterwards, packages from `tools/package*.{ps1,sh}`, native Linux (only WSL2) and macOS.

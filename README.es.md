@@ -164,8 +164,13 @@ volúmenes, saltar vídeos, idioma (en, fr, de, es, it, pt, ja, ko, zh, ru; al r
 seguridad, y el **cursor zombi** (on/off y tamaño 32/48/64/96 px; claves `cursor` y `cursor_size`). Desde la 0.3.0
 también: **idioma del menú** (español/inglés, por defecto el del sistema), **sticks táctiles en pantalla** (automático /
 mostrar siempre / ocultar siempre), **ayudas de botones** junto al HUD y el **aviso de versión nueva** (*Ayuda → Acerca de*;
-en Linux necesita `curl` o `wget`). La referencia completa de claves, variables de entorno y opciones de línea de comandos
-está en [`docs/BUILD.md`](docs/BUILD.md).
+en Linux necesita `curl` o `wget`). Desde la 0.4.0, **Ocultar funciones en línea** (*Gráficos*, activada por defecto,
+clave `hide_online`) quita los botones que necesitan los servidores de Gameloft: Gameloft LIVE y el logo verde de
+Gameloft del menú principal y del Daily Jackpot, la página Connect y los botones Support y Privacy Policy de los ajustes, y Gameloft LIVE y
+Customer Support del menú de pausa. MULTIPLAYER se queda y muestra un aviso «Próximamente» en la ventana del propio
+juego («Coming soon» si el juego no está en español); un clic, `Esc` o `B` lo cierran. Al desactivar la opción vuelven
+los botones originales. No se modifica ningún archivo del juego. La referencia completa de claves, variables de entorno
+y opciones de línea de comandos está en [`docs/BUILD.md`](docs/BUILD.md).
 
 Las partidas están en `saves/` y el port hace copias automáticas en `saves_backup/` (al arrancar y cada vez que el juego
 sobrescribe un save).

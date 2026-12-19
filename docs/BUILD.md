@@ -135,6 +135,7 @@ All keys are optional (the comments exist only on this page):
   "hud_sticks": "auto",                             // (0.3.0) touch sticks: "auto" (hide with keyboard/gamepad) | "show" | "hide"
   "button_hints": true,                             // (0.3.0) key/button badges next to the HUD buttons
   "update_check": true,                             // (0.3.0) check GitHub releases once a day (cache: update_check.json)
+  "hide_online": true,                              // (0.4.0) hide Gameloft LIVE, Connect, Support, Privacy Policy; MULTIPLAYER says "Coming soon"
   "skip_videos": false, "play_logo": true,          // res/raw videos (logo at startup, intro, moviecomplete)
   "language": 0,                                    // 0 en,1 fr,2 de,3 es,4 it,5 pt,6 ja,7 ko,8 zh,9 ru (on restart)
   "backups_keep": 20,                               // number of save backup sets
@@ -146,7 +147,7 @@ All keys are optional (the comments exist only on this page):
 
 Top bar in the style of Ship of Harkinian, in English or Spanish (`ui_language`; it follows the system by default): **Zombiewood** (pause/resume, screenshot,
 quit), **Gráficos / Graphics** (backend on Windows, internal resolution, filtering, VSync, FPS limit, fullscreen, show FPS, skip
-videos, game language, menu language, cursor, touch sticks, button hints), **Audio** (game and video volume, mute), **Controles / Controls** (remapping: "Cambiar" /
+videos, game language, menu language, cursor, touch sticks, button hints, hide online features), **Audio** (game and video volume, mute), **Controles / Controls** (remapping: "Cambiar" /
 Change, then press a key or gamepad button; "+" adds, "x" deletes; dead zone, mouse), **Carpetas / Folders** (open
 saves, backups, logs, screenshots, data; back up now) and **Ayuda / Help** (about, new version check). Changes are saved instantly to
 `zombiewood.json`; backend and game language require a restart. While the menu owns the mouse or keyboard, those events do
@@ -191,7 +192,8 @@ The `"input"` object (merged over the defaults; `x`,`y` normalized 0–1, `radiu
 `--lib=<so>`, `--no-audio`, `--uncapped` (no vsync or limit, for measuring; not saved to the json), `--frames=N`,
 `--shot-every=N`, `--hidden` (hidden window; also skips the logo), `--install=<apk>`, `--obb=<file>`,
 `--install-only`, `--reinstall`, `--script=<file>` / `--control=<file>` (test commands: `wait`, `tap`,
-`down/move/up`, `key`, `sdlkey`, `pad`, `axis`, `mouse`, `shot`, `pause`, `resume`, `resize`, `quit` and, from T9,
+`down/move/up`, `key`, `sdlkey`, `pad`, `axis`, `mouse`, `shot`, `pause`, `resume`, `resize`, `quit`, `flashvis <node> <0|1>`
+(0.4.0: shows or hides a node of the game's Flash menus) and, from T9,
 `menu [graphics|audio|controls|about|none]`, `wshot <name>` (screenshot of the window, including the menu),
 `remap <target> [add]` + `ui key <key>` / `ui pad <button>` (a real SDL event sent to the menu); with `--control` the
 lines appended to the file are executed as they arrive), `--load-only <so>` (load diagnostics with the real HLE) and

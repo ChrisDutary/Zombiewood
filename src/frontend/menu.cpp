@@ -420,6 +420,11 @@ void Menu::DrawGraphics() {
   }
   ImGui::TextDisabled("%s", T("Solo dentro de las escenas. Con el raton como toque se muestran."));
   if (ImGui::Checkbox(T("Ayudas de botones en pantalla"), &s_->button_hints)) Changed();
+  ImGui::Separator();
+  // v0.4.0 (issue #3): se aplica al momento.
+  if (ImGui::Checkbox(T("Ocultar funciones en linea"), &s_->hide_online)) Changed();
+  ImGui::TextDisabled("%s", T("Quita Gameloft LIVE, Connect, Support y Privacy Policy."));
+  ImGui::TextDisabled("%s", T("MULTIPLAYER muestra un aviso de Proximamente."));
   ImGui::End();
 }
 
