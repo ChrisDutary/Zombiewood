@@ -362,3 +362,38 @@ Linux notes, all under WSLg:
 NOT TESTED with these packages: a person playing by hand, a physical gamepad, audio by ear, a whole scene from start to
 finish, native Linux (only WSL2), the Linux wizard with a typed path or `zenity`, the update notice, and the macOS zip
 (tested separately on the Mac, see above).
+
+## Unreleased — Daily Pot streak saved on exit, `--clock-offset` (issue #12, 2026-12-19)
+
+Branch `ChrisDutary/daily-pot`. Same PC: **Windows 11** (build 26300), NVIDIA RTX 3060 Laptop (ANGLE D3D11), local build
+`win-release-local`; **WSL2 Ubuntu 24.04.4** with WSLg, `SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12`, build
+`linux-release` (binary from the build folder, not a package). Every run used a scratch `ZOMBIEWOOD_HOME` with a **copy**
+of a save past the tutorial (4,910 coins, 77 %, 28/520; its `zomb.dat` last written on 2026-11-22 with a spin that day),
+reset from a pristine copy before each exit-path test. Input came from the port's `--script` (taps on SPIN / OK / close,
+Esc for BACK) or, on Windows, from window messages posted to the port's own window (`WM_CLOSE`, `WM_SYSCOMMAND
+SC_CLOSE`), not from a person. The Daily Pot state was read from the new `daily pot:` log line and by decrypting the
+`DABO` section of `zomb.dat` with a local script. Screenshots are the game's framebuffer (`shot`), in `<dev>\qa-dailypot\`,
+outside the repository.
+
+| Test | Windows | Linux (WSL2) | Evidence |
+|---|---|---|---|
+| `ctest` | ✅ 8/8 | ✅ 8/8 | new checks: `time`/`gettimeofday`/`CLOCK_REALTIME` follow `clock::SetWallOffset` (+2 d 1 h and −1 d) while `CLOCK_MONOTONIC` does not; `Game.GetCurrentTime` and `System.currentTimeMillis` move by +1 day |
+| Before the fix (0.3.1 code + log only) | ❌ reproduced | — | spin → spin time in memory → close → `zomb.dat` unchanged (spin of 2026-11-22), so the next start resets to DAY 1 |
+| Day 1 → 2 → 3 with `--clock-offset` 0, 90000 (+25 h), 180000 (+50 h); spin and script `quit` each time | ✅ | ✅ | the slot machine highlights DAY 1, DAY 2, DAY 3 (screenshots); log `cierre: Application::Save(false) -> 1`; `zomb.dat` day 0 → 1 → 2 |
+| Restart the same day (+51 h) | ✅ | ✅ | no Daily Pot (under 24 h since the spin); day 2 kept |
+| Skip days (+122 h) | ✅ | ✅ | over 48 h since the spin → DAY 1, as in the original |
+| Close the window | ✅ `WM_CLOSE` | ✅ `WM_CLOSE` to the WSLg window | after a spin: one `cierre: Application::Save`, exit code 0, spin kept in `zomb.dat`; the script's `quit` was never reached |
+| Alt+F4 | ✅ `WM_SYSCOMMAND SC_CLOSE` (what Alt+F4 produces) | — | same result. A real Alt+F4 key press was **NOT TESTED** |
+| SIGTERM / SIGINT | — | ✅ / ✅ | `kill -TERM` / `kill -INT` 70 s in, after a spin: one save, exit code 0. SIGINT needs its default disposition: a program started in the background from a non-interactive script inherits SIGINT as ignored and SDL then does not catch it (seen in the first try; the second run reset it as a terminal does) |
+| Game's own exit (Esc twice → *Exit Game* → YES) | ✅ | ✅ | the game saves by itself (`Application::Save` + `Game.Exit`), the spin is in `zomb.dat`, and there is **no** `cierre:` line: not saved twice |
+| Quit in the middle of a scene (scene 4 loaded) | ✅ | ✅ | `cierre: sin guardar (escena en curso…)`; `player.dat`/`zomb.dat`/`level.dat` not written at exit. The spin made before entering the scene is lost too: the game does not save when a scene starts (original behaviour) |
+| Quit while paused (`pause` with the F1 bar open) | ✅ | — | one save, exit code 0 |
+| Quit very early (2, 5 and 14 frames, during startup) | ✅ | — | it saves, and the data is the loaded save: on the next start the menu shows 4,910 coins, 77 %, 28/520 and the Daily Pot state of the save |
+| New profile (empty `saves/`) quitting during the opening | ✅ | — | the game starts in the tutorial scene: `cierre: sin guardar (escena en curso…)`, no `player.dat`/`zomb.dat` written |
+
+NOT TESTED: **macOS** (no Mac or Apple toolchain here; not even compiled). The change does not touch platform files:
+`src/core/clock.*`, `src/hle/libc/time.cpp`, `src/jni/classes_*.cpp`, `src/frontend/{game,hud,main}.cpp` are the same
+code on the three systems, and Cmd+Q, the Dock's *Quit* and SIGINT/SIGTERM reach the port as SDL's `SDL_QUIT`, the same
+event as on Linux and Windows. Also NOT TESTED: F1 → *Salir/Quit* with a real click (it sets the same `quit_` flag as the
+script's `quit`, which was tested; synthetic system-wide input was not used because the desktop was shared), a real
+Alt+F4 key press, the Linux packages (AppImage/tar.gz), native Linux, and a person playing by hand.

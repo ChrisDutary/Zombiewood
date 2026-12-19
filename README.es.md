@@ -168,7 +168,10 @@ en Linux necesita `curl` o `wget`). La referencia completa de claves, variables 
 está en [`docs/BUILD.md`](docs/BUILD.md).
 
 Las partidas están en `saves/` y el port hace copias automáticas en `saves_backup/` (al arrancar y cada vez que el juego
-sobrescribe un save).
+sobrescribe un save). El juego guarda al terminar cada escena, en la tienda y en su propio diálogo de salida; al cerrar
+el port desde los menús también se guarda lo que hiciste en ellos (por ejemplo, el giro del Daily Pot y su premio). Salir
+en mitad de una escena no conserva el progreso de esa escena, como en el juego original. El Daily Pot sigue el reloj del
+ordenador: vuelve entre 24 y 48 horas después de tu último giro para pasar al día siguiente.
 
 ## Problemas comunes
 

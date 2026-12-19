@@ -339,6 +339,23 @@ Other names relative to the save/data directory seen in `.rodata`: `/level.dat`,
 `/cloudzomb.dat`, `/BackupCloudData.dat`, `/Nope.dat`, `/Nogplus.dat`, `serverConfig.sav`, `c2dm.sav`, `tracker%d.dat`, `tracking_markers.dat`,
 `error_events.dat`, `ses_info.dat`, `user_data.dat`, `r_ev.dat`, `w_ev.dat`, `aux_file_data.dat`, suffixes `.sav`, `.data`, `.tmp`, `.bin`, `promo.xml`.
 
+**`zomb.dat` and the Daily Pot** (issue #12, Ghidra + a running game): `CSaveManager` (`SingletonFast<CSaveManager>`) keeps
+the `ISavable` objects (registered from their constructor) in `zomb.dat`: TEA-encrypted (key 4×`0x7fa059`, big-endian
+words, a tail under 8 bytes left as is), header `ZOMB` and a directory of sections (tag, offset, size: `CGSM`, `FNOC`,
+`ITON`, `OBAD` = `DABO` read big-endian, `POHS`, `UBLB`…). `CSaveManager::Save` @0x50260c is called only from
+`Application::Save` @0x4d251c (which also saves `player.dat` and `level.dat`; it returns early if `Application+0x11f70`
+is 0 or the profile is new), from the notification switches and from the Lua rewards. `Application::Save` is called at
+the end of a scene, on level up, when leaving the shop, on *Collect* and from the main menu's exit dialog
+(`Confirm.Action` with popup 9: `Application::Save` → `nativeSendAppBackground` → `nativeExit` → `Game.Exit`).
+**`Application::Pause` does not save** and there is no pointer to `Application::Save` in any table.
+`CDailyBonus` (`ZombiesGame+0x1e4`, section `DABO`, 9 ints: `+0x14` time of the spin, `+0x18` start of the cycle,
+`+0x30` day 0..4 = DAY 1..5, `+0x34`, `+0x1c..+0x2c` jackpots) gets the time from `GetCurrentTimeInSeconds` @0x4cd9ac →
+`getUnixTimestamp` = `time(NULL) + g_nDebugCheatTime*60` (a debug variable, 0): **local clock only, no server**.
+`CheckBonus` @0x4ee280 (from `CDailyBonus::Update` in `CMenu::Update`, only with `ZombiesGame+0x1c4 == 0` and no
+tutorial): start 0 → DAY 1 and show; not spun and over 24 h since the start → DAY 1 again; over 48 h since the spin →
+DAY 1; 24–48 h → next day (after DAY 5, DAY 1); under 24 h → nothing. `Spin` @0x4ed590 (`CMenuSlotMachine::PullHand`)
+sets the spin time if it was 0. `AdjustForTimeCheat` @0x4eefec has no direct callers.
+
 **Recommendation (T4)**: a path translation layer in `fopen/stat/opendir/mkdir/remove/rename/unlink/open`:
 `/data/data/com.gameloft.android.ANMP.GloftZOHM/**` → `<userdir>/save/**`; `/sdcard/android/data/<pkg>/files/**` (compare case-insensitively:
 both `android` and `Android` appear) → `<userdir>/files/**`; `/sdcard/Android/obb/<pkg>/**` → the user's OBB folder; `/proc/meminfo` → a synthetic file

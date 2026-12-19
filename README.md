@@ -166,7 +166,10 @@ hide), **button hints** next to the HUD and the **new version notice** (*Help â†
 `wget`). The full reference of keys, environment variables and command-line options is in [`docs/BUILD.md`](docs/BUILD.md).
 
 Saves are stored in `saves/`, and the port makes automatic copies in `saves_backup/` (at startup and every time the game
-overwrites a save).
+overwrites a save). The game saves at the end of each scene, in the shop and on its own exit dialog; when you close the
+port from the menus it also saves what you did there (for example the Daily Pot spin and its prize). Quitting in the
+middle of a scene does not keep that scene's progress, as in the original game. The Daily Pot follows your computer's
+clock: come back between 24 and 48 hours after your last spin to move to the next day.
 
 ## Troubleshooting
 

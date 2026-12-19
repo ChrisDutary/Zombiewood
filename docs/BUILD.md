@@ -189,6 +189,8 @@ The `"input"` object (merged over the defaults; `x`,`y` normalized 0–1, `radiu
 ### Command line and testing
 
 `--lib=<so>`, `--no-audio`, `--uncapped` (no vsync or limit, for measuring; not saved to the json), `--frames=N`,
+`--clock-offset=<seconds>` (shifts the wall clock the game sees, e.g. `90000` = 25 hours later, to test the Daily Pot
+without touching the system clock; monotonic clocks are not shifted; not saved to the json),
 `--shot-every=N`, `--hidden` (hidden window; also skips the logo), `--install=<apk>`, `--obb=<file>`,
 `--install-only`, `--reinstall`, `--script=<file>` / `--control=<file>` (test commands: `wait`, `tap`,
 `down/move/up`, `key`, `sdlkey`, `pad`, `axis`, `mouse`, `shot`, `pause`, `resume`, `resize`, `quit` and, from T9,

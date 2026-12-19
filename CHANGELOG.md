@@ -11,6 +11,22 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
+### Fixed
+- **Daily Pot always on day 1** ([#12](https://github.com/ChrisDutary/Zombiewood/issues/12)). The game keeps the Daily
+  Pot streak (and the shop, notifications…) in `saves/zomb.dat`, and only writes it at the end of a scene, when leaving
+  the shop, on *Collect* and from its own exit dialog; pausing does not save. On Android the app stays alive in the
+  background, but closing the port ends the process, so a spin made in the menus (and its prize) was lost and the next
+  day started again at DAY 1. Now every orderly exit of the port (closing the window, Alt+F4, F1 → *Salir/Quit*, Cmd+Q
+  and the Dock on macOS, SIGINT/SIGTERM on Linux and macOS) calls the game's own `Application::Save` once, **only when no
+  scene is loaded**: quitting in the middle of a scene still does not save, as in the original. The game's own exit
+  dialog already saves and is not saved twice. The day still comes from the computer's clock, as on Android: claim
+  between 24 and 48 hours after the last spin to move to the next day; after more than 48 hours the streak restarts.
+
+### Added
+- `--clock-offset=<seconds>` (testing only, not saved to `zombiewood.json`): shifts the wall clock the game sees.
+- The log records the Daily Pot state when it changes (`daily pot: giro=… inicio=… dia=… (DAY n)`) and what the port
+  does on exit (`cierre: …`).
+
 ### Changed
 - `docs/QA.md`: QA of the 0.3.1 Windows and Linux packages built from `aed2450`.
 
