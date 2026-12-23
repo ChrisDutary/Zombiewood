@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(zombiewood VERSION 0.3.1 LANGUAGES C CXX)
+project(zombiewood VERSION 0.4.0 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJCXX)  # frontend de macOS: AVFoundation (videos) y AppKit (dialogo de archivos)
 endif()
