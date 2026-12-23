@@ -11,6 +11,9 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
+### Changed
+- `docs/QA.md`: QA of the 0.4.0 Windows and Linux packages built from `335733d`.
+
 ## [0.4.0] — 2026-12-23
 
 ### Fixed

@@ -517,3 +517,28 @@ cursor. Both packages were rebuilt from `0b8c134` with them (`tools/package.ps1 
 release. The new exe logs `cursor: zombi 48px` and contains no machine path. The owner then installed the Windows zip
 over their game folder, confirmed the zombie cursor and tested the build by hand on Windows. The Linux packages were
 not re-run after the rebuild.
+
+## 0.4.0 — Windows and Linux packages for the release (2026-12-23)
+
+Built from `main` at `335733d` (merge of #16) with the optional icon and cursor copied into the build checkout:
+`tools/package.ps1 -Clean -Preset <own preset>` (ctest 8/8, `Icono de la app` / `Cursor del juego` found) and
+`tools/package-linux.sh --clean` in WSL2 Ubuntu 24.04 (ctest 8/8, `zw_embed: cursor si, icono si`, FFmpeg LGPL checks
+passed, `ffmpeg-7.1.6.tar.xz` with the pinned SHA-256). Same PC as the test build. Each package ran from an empty folder
+with a scratch `ZOMBIEWOOD_HOME` holding the data and a **copy** of the save used for 0.4.0-test.1 (4,910 coins, 77 %);
+input only from `--control` (`tap`, `quit`).
+
+| Test | Windows zip | Linux AppImage | Linux tar.gz |
+|---|---|---|---|
+| Zombie cursor embedded | ✅ `cursor: zombi 48px` | ✅ | ✅ |
+| Logo video | ✅ 282 frames, 11.5 s | ✅ (see below) | ✅ 249 frames, 11.5 s, 33 dropped |
+| Main menu without the online buttons | ✅ | ✅ | ✅ |
+| MULTIPLAYER → "Coming soon" | ✅ screenshot | ✅ (log) | ✅ (log) |
+| Quit saves | ✅ `cierre: Application::Save(false) -> 1` | ✅ | ✅ |
+| No machine path in the exe | ✅ | checked by the script | checked by the script |
+
+In the first AppImage run the logo ended after 0.2 s with `logo_hd.mp4 saltado (0 frames…)`, as when any input
+arrives; no command had been sent yet. Two more AppImage runs (with `ZW_TRACE_INPUT=1`) played it fully (258 and 252
+frames in 11.6 s). Not reproduced; probably a stray event from the desktop when the WSLg window appeared.
+
+NOT TESTED with these packages: macOS (not built yet), a person playing by hand, a physical gamepad, audio by ear, the
+intro and a whole scene, the Daily Pot day change, and native Linux (only WSL2).
