@@ -157,7 +157,8 @@ not reach the game.
 
 `Game.playCinematicAndroid` (intro and "movie complete") and the Gameloft logo at startup are played with Windows Media
 Foundation (the system's H.264/AAC; Windows N needs the Media Feature Pack, otherwise they are skipped). On macOS they
-are played with AVFoundation; on Linux they are skipped for now. Any key, click or gamepad button skips them.
+are played with AVFoundation, and on Linux with FFmpeg (see [Videos (FFmpeg)](#videos-ffmpeg)). Any key, click or
+gamepad button skips them.
 `"skip_videos": true` always skips them.
 
 ### Controls
@@ -222,6 +223,8 @@ is about building.
 # Debian / Ubuntu
 sudo apt install build-essential cmake ninja-build pkg-config git \
      libsdl2-dev zlib1g-dev nlohmann-json3-dev libboost-dev libgles-dev libegl-dev
+# videos: nasm (to build FFmpeg with tools/build-ffmpeg-linux.sh) or the distribution's FFmpeg development packages
+sudo apt install nasm      # or: libavformat-dev libavcodec-dev libswscale-dev libswresample-dev
 # optional at run time: zenity (file dialog), curl or wget (new version notice); for packaging: curl file
 ```
 
@@ -251,6 +254,44 @@ Under **WSL2** the default renderer is llvmpipe (software, ~12 fps). Use the GPU
 [`LINUX.md`](LINUX.md#troubleshooting)). With the black X11 window the FPS counter still says 60: that is the game loop,
 not what is presented.
 
+### Videos (FFmpeg)
+
+`src/frontend/video_linux.cpp` plays the videos with FFmpeg (libavformat + libavcodec for H.264/AAC, libswscale for
+YUV → RGBA, libswresample for 16-bit stereo PCM), with the same scheme as `video.cpp` and `video_mac.mm`: on the GL
+thread inside `GL2JNILib.step`, its own SDL audio device, ~0.5 s of audio decoded ahead with its own demuxer, 250 ms of
+pre-roll, letterboxed blit to framebuffer 0, and the GL state restored. One Linux addition: frames that are already late
+when the next one is due are dropped (counted in the log), so a slow compositor cannot make the picture drift from the
+sound. CMake finds FFmpeg with pkg-config:
+
+```sh
+tools/build-ffmpeg-linux.sh                 # once: FFmpeg 7.1.6 into $HOME/zw/ffmpeg/7.1.6 (~1 min, needs nasm)
+cmake --preset linux-release -DZW_FFMPEG_ROOT=$HOME/zw/ffmpeg/7.1.6
+```
+
+- `ZW_FFMPEG_ROOT` = the prefix of `tools/build-ffmpeg-linux.sh`. Only that FFmpeg is used (`PKG_CONFIG_LIBDIR`), its
+  `.so` files are copied to `lib/` next to the binary and the binary's RUNPATH is only `$ORIGIN/lib`. This is what the
+  packages ship.
+- Without `ZW_FFMPEG_ROOT` the distribution's FFmpeg (`libavformat-dev`…) is used if pkg-config finds it. Fine for
+  development; **do not ship it**: Debian and Ubuntu build FFmpeg with `--enable-gpl` and many external libraries.
+- Without either, the build still works and the videos are skipped (a CMake warning and `compilado sin FFmpeg` in the
+  log). `-DZW_REQUIRE_VIDEO=ON` turns that into an error; `tools/package-linux.sh` uses it.
+
+Why this FFmpeg: the project is MIT and the packages bundle every library except GL/EGL and glibc. FFmpeg's libraries
+are LGPL-2.1-or-later unless built with `--enable-gpl`/`--enable-nonfree`, and the LGPL allows an MIT program to use them
+when they are **dynamically linked** and shipped with their license, their source and a way to replace them.
+`tools/build-ffmpeg-linux.sh` downloads the release tarball (pinned by SHA-256; the signature was checked with the FFmpeg
+release key when it was pinned), configures it with `--disable-everything` plus only the mov demuxer, the h264/aac
+decoders and parsers and the file protocol, no external libraries (`--disable-autodetect`) and no programs, refuses a
+configuration that is not LGPL, and writes `share/licenses/ffmpeg/ffmpeg.txt` (license, source URL, SHA-256 and the exact
+configure line), which the packages ship as `licenses/ffmpeg.txt`; the tarball itself is published with each release
+(see [Packaging](#packaging)). The result is five unmodified shared libraries of
+about 4 MB with no dependencies beyond glibc, which fits both the AppImage and the tar.gz (linuxdeploy picks them up from
+`lib/`). The libraries embed their configure line, so the script configures with the neutral prefix
+`/opt/zombiewood-ffmpeg` and installs through a staging folder: no path of the build machine ends up in them.
+The system FFmpeg (not bundled, loaded at run time) was rejected because its soname changes between distributions
+(`libavcodec.so.60` on Ubuntu 24.04, `.61` on Debian 13…); bundling the distribution's build was rejected because it is
+GPL and pulls in dozens of codec libraries; GStreamer would need its plugins installed on the user's system.
+
 ### Optional icon and cursor
 
 The same optional, unversioned files as on Windows: `resources/zombiewood.ico` and `resources/zombiewood_cursor.bin`.
@@ -266,9 +307,17 @@ tools/package-linux.sh --skip-build   # only repackage what is already in the bu
 ```
 
 Output (by default in `$HOME/zw/dist/`): `Zombiewood-Linux-x86_64-<version>.AppImage` and
-`Zombiewood-Linux-x86_64-<version>.tar.gz`, each with a `.sha256`, plus the staging folders `AppDir/` and
-`Zombiewood-Linux-x86_64/`. Options: `--dist-dir`, `--build-dir`, `--clean`, `--skip-build`, `--skip-tests`.
+`Zombiewood-Linux-x86_64-<version>.tar.gz`, each with a `.sha256`, `ffmpeg-<ffmpeg version>.tar.xz` + `.sha256` (the
+source of the bundled FFmpeg, see below), plus the staging folders `AppDir/` and `Zombiewood-Linux-x86_64/`. Options: `--dist-dir`, `--build-dir`, `--ffmpeg-dir`, `--clean`, `--skip-build`, `--skip-tests`.
 
+- FFmpeg: the script runs `tools/build-ffmpeg-linux.sh` (does nothing if it is already built; `--ffmpeg-dir` picks
+  the prefix) and configures with `-DZW_FFMPEG_ROOT=… -DZW_REQUIRE_VIDEO=ON`. It fails if the binary is not linked with
+  FFmpeg, if its RUNPATH is not exactly `$ORIGIN/lib`, or if any of the five bundled FFmpeg libraries is missing, is not
+  "LGPL version 2.1 or later" or was configured with `--enable-gpl`, `--enable-version3` or `--enable-nonfree`.
+- FFmpeg source: `tools/build-ffmpeg-linux.sh` keeps the verified tarball in `<prefix>/src/`, and the script copies it
+  to the dist folder as `ffmpeg-<version>.tar.xz` with a `.sha256`, after checking it again against the SHA-256 pinned
+  in `tools/build-ffmpeg-linux.sh`. It fails if the tarball is missing or does not match, or if `licenses/ffmpeg.txt` is
+  from an older prefix that does not point to it (a prefix built before this change is rebuilt automatically).
 - The AppImage is built with [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) (downloaded once into
   `<dist>/tools/`). It bundles SDL2 and its dependencies (PulseAudio client, libdecor, xkbcommon, X11 extension
   libraries…) and **excludes** `libGLESv2`/`libEGL`/`libGLdispatch`, glibc and the base X11/Wayland libraries, which must
@@ -284,7 +333,7 @@ Output (by default in `$HOME/zw/dist/`): `Zombiewood-Linux-x86_64-<version>.AppI
 
 See the tables at the end of [`LINUX.md`](LINUX.md#how-the-linux-port-differs-internally). In short: most platform code lives
 in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux,mac}.cpp` (interface in `platform.h`) and
-`src/frontend/video.cpp` / `video_linux.cpp`, plus `#ifdef _WIN32` blocks in `core/log.cpp`, `cpu/guest_memory.cpp`,
+`src/frontend/video.cpp` / `video_linux.cpp` (FFmpeg), plus `#ifdef _WIN32` blocks in `core/log.cpp`, `cpu/guest_memory.cpp`,
 `cpu/cpu.cpp`, `hle/libc/vfs.cpp`, `hle/libc/zip.cpp`, `frontend/i18n.cpp`, `frontend/settings.cpp` and `frontend/platform.h`. CMake
 exposes GLES as the `zw_gles`/`zw_egl` targets (ANGLE on Windows and macOS, system libraries on Linux). macOS also adds
 `#ifdef __APPLE__` branches in `core/platform.cpp`, `core/paths.cpp`, `cpu/guest_memory.cpp`, `frontend/i18n.cpp` and
@@ -337,7 +386,8 @@ that console, so the output of `--install`, `--load-only`, etc. still shows ther
 1. Date the version in `CHANGELOG.md`, merge into `main`, and build the packages from that commit with the three scripts
    (`tools/package.ps1` on Windows, `tools/package-linux.sh` on Linux, `tools/package-macos.sh` on a Mac).
 2. Tag that commit `vX.Y.Z` and create **one** GitHub release with the Windows zip, the AppImage, the tar.gz, the macOS
-   zip (`Zombiewood-macOS-arm64-X.Y.Z.zip`) and their `.sha256` files. The notes explain how to update on each system
+   zip (`Zombiewood-macOS-arm64-X.Y.Z.zip`), the FFmpeg source `ffmpeg-<ffmpeg version>.tar.xz` written by
+   `tools/package-linux.sh` (LGPL source of the libraries bundled on Linux), and their `.sha256` files. The notes explain how to update on each system
    without losing the saved game, and on macOS how to open the app the first time ([`MACOS.md`](MACOS.md#installing-end-users)). Releases have been marked as *pre-release* so far, so GitHub has no "latest" release: link to the
    Releases page instead.
 3. The in-game notice (`src/frontend/update_check.cpp`) uses the first release GitHub lists that is not a draft and whose

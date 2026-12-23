@@ -47,7 +47,10 @@ DEFAULT CONTROLS
   Gamepad: sticks, A/B/X/Y, RB, Start, Back (remappable in F1 > Controls)
 
 KNOWN LIMITS ON LINUX
-- Videos (logo, intro, "movie complete") are not played yet: they are skipped.
+- Videos (logo, intro, "movie complete") play with the bundled FFmpeg (lib/libav*,
+  LGPL, see licenses/ffmpeg.txt); any key, click or gamepad button skips them.
+  The exact FFmpeg source (ffmpeg-<version>.tar.xz, with its .sha256) is attached
+  to the same GitHub release as this package; it is not needed to play.
 - Tested only under WSL2 so far (about 20 fps on screen there). If the window is
   black under WSL2, run it with SDL_VIDEODRIVER=wayland.
 - Steam Deck / SteamOS: untested.

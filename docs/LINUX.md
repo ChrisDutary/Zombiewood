@@ -2,7 +2,7 @@
 
 The Linux build is the same runtime as the Windows one (same game code path: ELF loader + dynarmic JIT + Android HLE).
 Only the platform layer differs: the system's OpenGL ES / EGL (Mesa or the vendor driver) instead of ANGLE, POSIX
-files and signals instead of Win32, and no video playback yet.
+files and signals instead of Win32, and FFmpeg instead of Media Foundation for the videos.
 
 > The game is **not** included. You need your own Zombiewood 1.5.3 APK, exactly as on Windows.
 
@@ -19,8 +19,16 @@ files and signals instead of Win32, and no video playback yet.
   in F1 → Help → About). Without them there is no notice; everything else works the same.
 - ~1 GB of free disk space for the installed data.
 
-SDL2 and its dependencies are bundled in both packages. The OpenGL ES / EGL libraries, glibc and the base X11/Wayland
+SDL2 and its dependencies, and a minimal LGPL build of FFmpeg for the videos (`lib/libavformat.so.61`,
+`libavcodec.so.61`, `libavutil.so.59`, `libswscale.so.8`, `libswresample.so.5`; about 4 MB), are bundled in both packages. The OpenGL ES / EGL libraries, glibc and the base X11/Wayland
 libraries are always the system's.
+
+**FFmpeg source code.** FFmpeg is LGPL-2.1-or-later. Each release that ships Linux packages also carries
+`ffmpeg-<version>.tar.xz` (+ `.sha256`): the exact, unmodified upstream source the bundled libraries were built from
+(`sha256sum -c ffmpeg-<version>.tar.xz.sha256`). `licenses/ffmpeg.txt`, inside both packages, gives its SHA-256, the
+upstream URL and the exact `configure` line used by `tools/build-ffmpeg-linux.sh`, so you can rebuild the libraries and
+replace the ones in `lib/` (AppImage: extract it with `--appimage-extract`) with your own compatible build. You do not
+need the tarball to play.
 
 ## Downloads
 
@@ -31,7 +39,8 @@ From the [Releases](https://github.com/ChrisDutary/Zombiewood/releases) page. 0.
 | `Zombiewood-Linux-x86_64-<version>.AppImage` | most users: one file, no installation | `~/.local/share/zombiewood` |
 | `Zombiewood-Linux-x86_64-<version>.tar.gz` | a portable folder, like the Windows zip | next to the `zombiewood` binary |
 
-Each one has a `.sha256` file next to it: `sha256sum -c Zombiewood-Linux-x86_64-<version>.AppImage.sha256`.
+Each one has a `.sha256` file next to it (the release also lists `ffmpeg-<version>.tar.xz`, the FFmpeg source; see
+above): `sha256sum -c Zombiewood-Linux-x86_64-<version>.AppImage.sha256`.
 
 ## Using the AppImage
 
@@ -61,7 +70,7 @@ tar xzf Zombiewood-Linux-x86_64-<version>.tar.gz
 ./Zombiewood-Linux-x86_64/zombiewood
 ```
 
-The folder contains the `zombiewood` binary, `lib/` (bundled SDL2 and dependencies), `gamecontrollerdb.txt`,
+The folder contains the `zombiewood` binary, `lib/` (bundled SDL2, its dependencies and FFmpeg), `gamecontrollerdb.txt`,
 `zombiewood.png`, `readme.txt`, `README.md`, `LINUX.md`, `LICENSE.txt` and `licenses/`. Extract it somewhere you can
 write to: `data/`, `saves/`, `logs/`… are created next to the binary.
 
@@ -91,8 +100,11 @@ which only works by accident on Windows and Android's FAT SD cards), so you can 
 
 ## Known limits
 
-- **No videos yet.** The Gameloft logo, the intro and the "movie complete" video are skipped (Windows plays them with
-  Media Foundation). The log says so: `video: … saltado (sin reproductor en Linux)`. Gameplay is not affected.
+- **Videos** play like on Windows: the Gameloft logo at startup, the intro and the "movie complete" video, with sound,
+  and any key, click or gamepad button skips them (`"skip_videos": true` skips them always). If the screen cannot keep
+  up (software rendering, or WSLg, which presents about 20 fps), late frames are dropped so the picture stays in step
+  with the sound; the log line `video: … terminado (N frames en S s, D descartados por ir tarde, …)` counts them.
+  A binary built without FFmpeg skips them and says `compilado sin FFmpeg` in the log.
 - **No *Backend* option.** It selects an ANGLE backend, so the F1 menu only shows it on Windows, and the `"backend"` key
   is ignored here. On Linux the renderer is whatever your EGL gives; check `GL_RENDERER` in the log.
 - **Window icon on Wayland**: SDL2 cannot set it there; the desktop uses the icon of the AppImage's `.desktop` entry
@@ -114,6 +126,7 @@ which only works by accident on Windows and Android's FAT SD cards), so you can 
 | **WSL2: the window is black** (`Failed to attach to x11 shm` on stderr) | WSLg + Mesa problem that affects any EGL program on X11 (`es2gears_x11` too). Run with `SDL_VIDEODRIVER=wayland`: the image is correct, at about 20 fps. |
 | No window / `Could not initialize EGL` | Check that `libEGL.so.1` and `libGLESv2.so.2` exist (`libegl1`, `libgles2` on Debian/Ubuntu; `mesa-libEGL`, `mesa-libGLES` on Fedora). Try the other display server: `SDL_VIDEODRIVER=x11` or `wayland`. |
 | No sound | `SDL_AUDIODRIVER=pulseaudio` (or `pipewire`, `alsa`); check that another app can play audio. |
+| Videos are skipped (`compilado sin FFmpeg` in the log) | That binary was built without FFmpeg; use the release packages, or see [`BUILD.md`](BUILD.md#videos-ffmpeg). |
 | No new version notice | Install `curl` or `wget`; the log has a line starting with `actualizacion:` when the query fails. |
 | The file dialog does not open | Install `zenity` or `kdialog`, paste the path in the text field, or use `--install=<apk>`. |
 | The gamepad does not respond | F1 → Controles → *Mando*: check the tester. Make sure your user can read `/dev/input/event*` / `hidraw*` (Steam's udev rules, or the `input` group); try *Driver de mandos* = *Compatibilidad*. |
@@ -134,14 +147,14 @@ Environment variables: `ZOMBIEWOOD_HOME`, the SDL ones (`SDL_VIDEODRIVER`, `SDL_
 | Host files / VFS | Win32 handles, case-insensitive file system | `pread`/`pwrite`, per-component case-insensitive lookup |
 | Installer hashes | portable SHA-256 (was BCrypt) | same code |
 | File dialog | `GetOpenFileNameW` | `zenity` / `kdialog`, or a text field |
-| Videos | Media Foundation | skipped |
+| Videos | Media Foundation | FFmpeg 7.1 (LGPL, minimal build by `tools/build-ffmpeg-linux.sh`, bundled in `lib/`) |
 | New version notice | WinHTTP | the system's `curl` or `wget` (no build dependency) |
 | *Backend* option (F1) | shown | hidden |
 | Icon and cursor | `.rc` resources | data generated at build time by `tools/embed/zw_embed.cpp` from the same optional files |
 | `<home>` | folder of the exe | folder of the binary, or XDG data dir (AppImage / read-only folder) |
 
 Most platform code is isolated in `src/core/platform.*`, `src/core/paths.cpp`, `src/frontend/platform_{win,linux}.cpp`
-(interface in `src/frontend/platform.h`) and `src/frontend/video.cpp` (Windows) / `video_linux.cpp`. The remaining
+(interface in `src/frontend/platform.h`) and `src/frontend/video.cpp` (Windows) / `video_linux.cpp` (FFmpeg). The remaining
 `#ifdef _WIN32` blocks are in:
 
 | File | Why |
