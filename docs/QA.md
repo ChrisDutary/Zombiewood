@@ -500,6 +500,10 @@ logo; kept outside the repository.
 | Spin the Daily Pot, quit with `quit`, start again | ✅ | ✅ | `cierre: Application::Save(false) -> 1` on every exit; the next start reads the same `giro=` and shows no Daily Pot (same day) |
 | Update notice | ✅ | — | `update_check.json` points to `v0.3.1` (drafts and `-test` tags are skipped; 0.4.0 is newer, so no notice) |
 
-NOT TESTED with these packages: the tar.gz and the macOS build (not built here), a person playing by hand, a physical
+Linux tar.gz, extracted to an empty folder with a copy of the same home: logo 260 frames in 11.6 s (22 dropped), 0
+audio dropouts; main menu without the online buttons; `cierre: Application::Save(false) -> 1`; exit code 0. Its
+MULTIPLAYER tap was sent while the menu was still animating in and did nothing, so the notice was not checked there.
+
+NOT TESTED with these packages: the macOS build (not built here), a person playing by hand, a physical
 gamepad, audio by ear, the intro video and a whole scene, the day change with `--clock-offset`, closing the window
 with its X, F1 → *Salir/Quit*, the game in Spanish, and native Linux (only WSL2).
