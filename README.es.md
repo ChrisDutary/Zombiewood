@@ -149,6 +149,7 @@ El juego solo entiende toques y las teclas BACK/MENU de Android; el port traduce
 | Botiquín / arma / pausa / aceptar | `E` · `Q` · `P` · `Espacio` | `Y` · `RB`/`X` · `Start` · `A` |
 | Atrás / menú del juego | `Esc` · `Tab` | `Back`/`B` · `Guide` |
 | Menú del port · captura · pantalla completa | `F1` · `F12` · `F11` / `Alt+Enter` | — |
+| Menús del juego: elegir · pulsar | — | cruceta o stick izquierdo · `A` |
 
 Todo es remapeable desde **F1 → Controles** (botón *Cambiar* y pulsa una tecla o botón; *+* añade un segundo enlace).
 `gamecontrollerdb.txt` incluye mapeos SDL de mandos de Windows; puedes añadir los tuyos.
@@ -157,6 +158,17 @@ Todo es remapeable desde **F1 → Controles** (botón *Cambiar* y pulsa una tecl
 botones de PlayStation. Usa **Asistente: mapear con el mando** para asignar cada acción pulsándola en el mando, e
 *Intercambiar sticks* para cambiar cuál mueve y cuál apunta. Si el mando aparece pero no reacciona, cierra Steam/DS4Windows
 (pueden quedarse con el control exclusivo de los mandos de PlayStation) o pon *Driver de mandos* en *Compatibilidad* y reinicia.
+
+**Navegar los menús con el mando (desde la 0.4.1):** en todos los menús del juego (también la pausa, revivir, los
+resultados al terminar una escena y las ofertas que vienen después), la cruceta o el stick izquierdo mueven un resaltado
+amarillo que late entre los botones del juego, `A` (Cruz) pulsa el botón resaltado y `B` (Círculo) vuelve atrás. Las
+listas largas (páginas de la tienda, películas) avanzan al llegar a su borde, izquierda y derecha mueven los controles
+de volumen, y `L1`/`R1` (`LB`/`RB`) cambian las secciones de la tienda y las páginas de Ajustes. El resaltado y una
+pequeña leyenda solo aparecen mientras usas el mando (la primera pulsación los muestra); con el ratón o el teclado no
+cambia nada, y dentro de una escena los controles son los mismos de antes. El primer botón resaltado nunca es uno de
+comprar, desbloquear, confirmar o salir si hay otros. Se desactiva, o se remapean sus botones (las filas *Menús*), en
+**F1 → Controles**; clave `menu_nav`.
+
 
 ## Configuración
 

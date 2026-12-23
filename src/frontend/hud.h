@@ -9,6 +9,8 @@
 // Application::XperiaToggleJoysticks(int) (via Game.nativeXperiaToggleJoysticks) cambia el frame de
 // "menu_Hud.myJoystick" / "menu_Hud.myTrigger" del HUD Flash; solo actua en el estado "GSLevel".
 #pragma once
+#include <string>
+
 
 namespace zw::hud {
 
@@ -17,6 +19,8 @@ struct GameState {
   bool in_level = false;  // escena cargada (jugando o en su menu de pausa)
   bool paused = false;
   unsigned level = 0, loaded = 0, pause_flag = 0;  // valores crudos (diagnostico)
+  // Issue #11: estado actual de Application ("GSLevel" jugando; "GSLevelResult" resultados; "GSMainMenu"...), o vacio.
+  std::string state;
 };
 
 // Llamar desde el hilo GL entre frames (lee memoria guest; no ejecuta codigo del juego).

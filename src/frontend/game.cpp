@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -21,7 +22,9 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "core/clock.h"
@@ -38,6 +41,7 @@
 #include "frontend/update_check.h"
 #include "frontend/menu.h"
 #include "frontend/online_ui.h"
+#include "frontend/pad_nav.h"
 #include "frontend/platform.h"
 #include "frontend/png.h"
 #include "frontend/saves.h"
@@ -297,10 +301,16 @@ class GlThread {
       }
     }
     if (gs.in_level != was_in_level_) log::Info("hud: {} escena", gs.in_level ? "dentro de" : "fuera de");
+    if (gs.state != last_state_) {
+      log::Info("hud: estado {}", gs.state.empty() ? "?" : gs.state);
+      last_state_ = gs.state;
+    }
     was_in_level_ = gs.in_level;
 
     std::vector<ButtonHint> hints;
-    if (s_.button_hints && gs.in_level && !gs.paused && !paused_) {
+    // Solo jugando: no en los resultados (la escena sigue cargada) ni con un popup encima (revivir).
+    const bool playing = (gs.state.empty() || gs.state == "GSLevel") && !ib_menu(pad_nav::InputBehavior());
+    if (s_.button_hints && gs.in_level && !gs.paused && !paused_ && playing) {
       const bool pad = mapper_.last_device() == input::Mapper::Device::Gamepad;
       const bool ps = pad && PlayStationConnected();
       const float off = 0.075f * rh_;  // la insignia va junto al boton, hacia el centro de la pantalla, sin taparlo
@@ -311,15 +321,7 @@ class GlThread {
         h.y = ry_ + src.y * rh_ + (src.y < 0.5f ? off : -off);
         if (pad) {
           if (src.pad < 0) continue;
-          const auto b = static_cast<SDL_GameControllerButton>(src.pad);
-          if (ps && b == SDL_CONTROLLER_BUTTON_A) h.glyph = ButtonHint::PsCross;
-          else if (ps && b == SDL_CONTROLLER_BUTTON_B) h.glyph = ButtonHint::PsCircle;
-          else if (ps && b == SDL_CONTROLLER_BUTTON_X) h.glyph = ButtonHint::PsSquare;
-          else if (ps && b == SDL_CONTROLLER_BUTTON_Y) h.glyph = ButtonHint::PsTriangle;
-          else {
-            h.glyph = ButtonHint::PadText;
-            h.text = PadButtonText(b, ps);
-          }
+          SetPadGlyph(h, static_cast<SDL_GameControllerButton>(src.pad), ps);
         } else {
           if (src.key < 0) continue;
           h.glyph = ButtonHint::Key;
@@ -329,6 +331,390 @@ class GlThread {
       }
     }
     menu_.SetHints(std::move(hints));
+    UpdateNav(gs);
+  }
+
+  static void SetPadGlyph(ButtonHint& h, SDL_GameControllerButton b, bool ps) {
+    if (ps && b == SDL_CONTROLLER_BUTTON_A) h.glyph = ButtonHint::PsCross;
+    else if (ps && b == SDL_CONTROLLER_BUTTON_B) h.glyph = ButtonHint::PsCircle;
+    else if (ps && b == SDL_CONTROLLER_BUTTON_X) h.glyph = ButtonHint::PsSquare;
+    else if (ps && b == SDL_CONTROLLER_BUTTON_Y) h.glyph = ButtonHint::PsTriangle;
+    else {
+      h.glyph = ButtonHint::PadText;
+      h.text = PadButtonText(b, ps);
+    }
+  }
+
+  // ---- issue #11: navegacion de los menus del juego con el mando ----
+  // Fuera de escena (o en su menu de pausa) la cruceta / el stick izquierdo mueven un foco entre los botones que el
+  // motor Flash del juego encuentra en pantalla (pad_nav), y Aceptar toca el boton enfocado. Solo se sondea mientras
+  // el foco se ve (el mando fue lo ultimo que se uso).
+  static bool ib_menu(int ib) { return ib > 0; }
+
+  void UpdateNav(const hud::GameState& gs) {
+
+    // Fuera de escena (level == 0; mientras carga una, no), en su menu de pausa, o con la escena cargada pero en otro
+    // estado que no es jugar: resultados (GSLevelResult), subida de nivel (GSLevelUp)... (bug de la primera prueba).
+    if (const int ib = pad_nav::InputBehavior(); ib != last_input_behavior_) {
+      log::Info("nav: input behavior de Flash {} (estado {})", ib, gs.state);
+      last_input_behavior_ = ib;
+    }
+    // Dentro de GSLevel, el input behavior de Flash es 0 mientras se juega y 32 con un menu encima (pausa, y los
+    // popups de la escena que llaman a FlashManager::SetInputBehaviour: revivir...). GSLoading no tiene botones.
+    const bool loading = gs.state == "GSLoading";
+    const bool other_state = !gs.state.empty() && gs.state != "GSLevel" && !loading;
+    const bool level_menu = gs.state == "GSLevel" && ib_menu(pad_nav::InputBehavior());
+    const bool mode = s_.menu_nav && gs.valid && !loading && (gs.level == 0 || gs.paused || other_state || level_menu) &&
+                      !menu_.bar_visible() && pad_nav::Ready();
+    mapper_.SetNavMode(mode);
+    const bool show = mode && mapper_.nav_input_last();
+    if (!show) {
+      if (nav_visible_) {
+        nav_scan_.Reset();
+        nav_targets_.clear();
+        nav_lists_.clear();
+        nav_scroll_.active = false;
+        nav_settle_ = 0;
+        nav_focus_ = -1;
+        nav_visible_ = false;
+        menu_.SetNavHighlight({});
+      }
+      return;
+    }
+    nav_visible_ = true;
+    const int step = std::max(16, ih_ / 30);
+    const int rows = std::max(1, (ih_ / step + 7) / 8);  // una pasada cada ~8 frames (~5 ms por frame a 720p)
+    if (nav_settle_ > 0) {
+      --nav_settle_;
+      nav_scan_.Reset();
+    } else if (!nav_gesture_.empty() && nav_scroll_.active) {
+      nav_scan_.Reset();  // la lista se esta moviendo
+    } else if (nav_scan_.Step(iw_, ih_, step, rows)) {
+      auto before = std::exchange(nav_targets_, nav_scan_.result());
+      nav_lists_ = nav_scan_.lists();
+      if (nav_scroll_.active) {
+        // Tras desplazar una lista: entrar por el lado por el que llega lo nuevo, en la misma fila (list = 0: tras
+        // cambiar de seccion, cualquier lista).
+        nav_scroll_.active = false;
+        std::vector<nav::Box> boxes;
+        std::vector<int> idx;
+        for (std::size_t i = 0; i < nav_targets_.size(); ++i)
+          if (nav_targets_[i].list && (nav_targets_[i].list == nav_scroll_.list || !nav_scroll_.list)) {
+            const auto& t = nav_targets_[i];
+            boxes.push_back({t.x0, t.y0, t.x1, t.y1});
+            idx.push_back(static_cast<int>(i));
+          }
+        const int n = nav::ListEntry(boxes, nav_scroll_.dir, nav_scroll_.x, nav_scroll_.y);
+        if (n >= 0) {
+          SetNavFocus(idx[static_cast<std::size_t>(n)]);
+          nav_focus_auto_ = false;
+        } else {
+          RefreshNavFocus(before);
+        }
+      } else {
+        RefreshNavFocus(before);
+      }
+    }
+
+    NavHighlight hl;
+    if (nav_focus_ >= 0 && !nav_scroll_.active) {
+      const auto& t = nav_targets_[static_cast<std::size_t>(nav_focus_)];
+      const float sx = static_cast<float>(rw_) / iw_, sy = static_cast<float>(rh_) / ih_;
+      hl.visible = true;
+      hl.x0 = rx_ + t.x0 * sx;
+      hl.y0 = ry_ + t.y0 * sy;
+      hl.x1 = rx_ + t.x1 * sx;
+      hl.y1 = ry_ + t.y1 * sy;
+      const bool ps = PlayStationConnected();
+      auto add = [&](int button, const char* text) {
+        if (button < 0) return;
+        ButtonHint g;
+        SetPadGlyph(g, static_cast<SDL_GameControllerButton>(button), ps);
+        hl.legend.emplace_back(std::move(g), text);
+      };
+      if (t.kind == pad_nav::Target::Kind::Button) add(mapper_.NavPadButton("confirm"), T("Aceptar"));
+      add(mapper_.AndroidKeyPadButton(4), T("Atras"));
+      if (int sel = -1; !nav::TabGroup(NavTabItems(), sel).empty()) {
+        add(mapper_.NavPadButton("tab_prev"), "");
+        add(mapper_.NavPadButton("tab_next"), T("Seccion"));
+      }
+    }
+    menu_.SetNavHighlight(std::move(hl));
+  }
+
+  std::vector<nav::Box> NavBoxes() const {
+    std::vector<nav::Box> b;
+    for (const auto& t : nav_targets_) b.push_back({t.x0, t.y0, t.x1, t.y1});
+    return b;
+  }
+
+  void SetNavFocus(int i) {
+    nav_focus_ = i;
+    if (i < 0) return;
+    const auto& t = nav_targets_[static_cast<std::size_t>(i)];
+    if (t.ch != nav_focus_ch_ || t.path != nav_focus_path_) log::Info("nav: foco {} ({:.0f},{:.0f})", t.path, t.cx(), t.cy());
+    nav_focus_ch_ = t.ch;
+    nav_focus_path_ = t.path;
+    nav_fx_ = t.cx();
+    nav_fy_ = t.cy();
+  }
+
+  // Pantalla sondeada de nuevo: conservar el foco en el mismo boton; si ya no esta, el mas cercano (se recreo en su
+  // sitio) o el inicial de la pantalla nueva.
+  void RefreshNavFocus(const std::vector<pad_nav::Target>& before) {
+    int f = -1;
+    for (std::size_t i = 0; i < nav_targets_.size(); ++i)
+      if (nav_targets_[i].ch == nav_focus_ch_ && nav_targets_[i].path == nav_focus_path_) f = static_cast<int>(i);
+    // ¿Sigue siendo la misma pantalla? (la mayoria de los botones de antes siguen ahi: p. ej. tras comprar en la tienda)
+    std::size_t kept = 0;
+    for (const auto& o : before)
+      for (const auto& n : nav_targets_)
+        if (o.ch == n.ch && o.path == n.path) {
+          ++kept;
+          break;
+        }
+    const bool same_screen = !before.empty() && kept * 2 >= before.size();
+    const auto boxes = NavBoxes();
+    if (f < 0 && nav_focus_ch_)
+      f = nav::Nearest(boxes, nav_fx_, nav_fy_, same_screen ? 1e9f : 0.05f * static_cast<float>(ih_));
+    // Mientras el usuario no mueva el foco, el inicial se vuelve a elegir: al abrir una pantalla sus botones aparecen
+    // animados y la primera pasada puede ver solo una parte.
+    if (nav_focus_auto_) f = -1;
+    if (f < 0) {
+      f = InitialNavFocus();
+      nav_focus_auto_ = true;
+    }
+    SetNavFocus(f);
+  }
+
+  // Foco inicial: el boton grande del centro, con preferencia por los de seguir (Resume, Continue, Play, Go...) y nunca,
+  // si hay otros, uno de gastar o de salir (comprar, mejorar, desbloquear, Confirm, Quit, Restart): un A pulsado de mas
+  // no debe comprar ni salir (aviso de "arma recomendada", "Salir del juego", desbloquear escena, pausa).
+  int InitialNavFocus() const {
+    static constexpr std::string_view kAvoid[] = {"buy",     "upgrade", "unlock", "purchase", "addbtn", "add_btn",
+                                                  "confirm", "quit",    "exit",   "restart",  "delete", "reset",
+                                                  "replay",  "retry"};
+    static constexpr std::string_view kPrefer[] = {"resume", "continue", "play", "go",   "next",
+                                                   "ok",     "start",    "forward", "skip"};
+
+    auto last_name = [](const std::string& path) {
+      std::string last = path.substr(path.rfind('.') + 1);
+      for (auto& ch : last) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+      return last;
+    };
+    auto has = [](const std::string& s, auto& list) {
+      return std::any_of(std::begin(list), std::end(list), [&](std::string_view w) { return s.find(w) != std::string::npos; });
+    };
+    // Palabras del nombre ("btnPlay" -> btn, play; "ResumeBTN" -> resume, btn; "Multiplayer" -> multiplayer).
+    auto words = [](const std::string& path) {
+      const std::string last = path.substr(path.rfind('.') + 1);
+      std::vector<std::string> out(1);
+      for (std::size_t i = 0; i < last.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(last[i]);
+        if (!std::isalpha(c)) {
+          if (!out.back().empty()) out.emplace_back();
+          continue;
+        }
+        if (std::isupper(c) && i > 0 && std::islower(static_cast<unsigned char>(last[i - 1])) && !out.back().empty())
+          out.emplace_back();
+        out.back().push_back(static_cast<char>(std::tolower(c)));
+      }
+      return out;
+    };
+    std::vector<nav::Box> prefer, safe;
+    std::vector<int> prefer_i, safe_i;
+    for (std::size_t i = 0; i < nav_targets_.size(); ++i) {
+      const auto& t = nav_targets_[i];
+      const std::string last = last_name(t.path);
+      if (has(last, kAvoid) || t.kind == pad_nav::Target::Kind::List) continue;
+      safe.push_back({t.x0, t.y0, t.x1, t.y1});
+      safe_i.push_back(static_cast<int>(i));
+      const auto ws = words(t.path);
+      const bool pref = std::any_of(ws.begin(), ws.end(), [&](const std::string& wd) {
+        return std::find(std::begin(kPrefer), std::end(kPrefer), wd) != std::end(kPrefer);
+      });
+      if (pref) {
+        prefer.push_back(safe.back());
+        prefer_i.push_back(static_cast<int>(i));
+      }
+    }
+    const float w = static_cast<float>(iw_), h = static_cast<float>(ih_);
+    if (const int s = nav::Initial(prefer, w, h); s >= 0) return prefer_i[static_cast<std::size_t>(s)];
+    if (const int s = nav::Initial(safe, w, h); s >= 0) return safe_i[static_cast<std::size_t>(s)];
+    return nav::Initial(NavBoxes(), w, h);
+  }
+
+  // Gestos de dedo del mando (en el puntero del raton): toque, deslizar una lista, arrastrar un deslizador. Un punto por
+  // frame: abajo en el primero, movimientos, arriba en el ultimo (AdvanceNavGesture, desde HandleNav).
+  bool StartNavGesture(std::vector<std::pair<int, int>> pts) {
+    if (!nav_gesture_.empty() || pts.size() < 2) return false;
+    nav_gesture_ = std::move(pts);
+    nav_gesture_i_ = 0;
+    Touch(1, nav_gesture_[0].first, nav_gesture_[0].second, input::kMousePointer);
+    return true;
+  }
+  void AdvanceNavGesture() {
+    if (nav_gesture_.empty()) return;
+    const std::size_t i = ++nav_gesture_i_;
+    const auto [x, y] = nav_gesture_[i];
+    if (i + 1 >= nav_gesture_.size()) {
+      Touch(0, x, y, input::kMousePointer);
+      nav_gesture_.clear();
+      if (nav_scroll_.active) nav_settle_ = 20;  // la lista sigue animandose: esperar antes de sondear
+    } else if (nav_gesture_[i] != nav_gesture_[i - 1]) {
+      Touch(2, x, y, input::kMousePointer);
+    }
+  }
+  bool NavBusy() const { return !nav_gesture_.empty() || nav_settle_ > 0 || nav_scroll_.active; }
+
+  // Toca un elemento como un dedo: abajo ahora, arriba 3 frames despues.
+  void NavTap(const pad_nav::Target& t, const char* why) {
+    const int x = static_cast<int>(t.hx), y = static_cast<int>(t.hy);
+    if (StartNavGesture({{x, y}, {x, y}, {x, y}, {x, y}})) log::Info("nav: {} {} -> toque ({}, {})", why, t.path, x, y);
+  }
+
+  const pad_nav::ListArea* NavList(std::uint32_t ch) const {
+    for (const auto& l : nav_lists_)
+      if (l.ch == ch) return &l;
+    return nullptr;
+  }
+
+  // Desliza la lista para ver lo que hay hacia `d`; al terminar (y pararse la lista) el foco entra por ese lado.
+  void NavScroll(const pad_nav::ListArea& l, nav::Dir d, const pad_nav::Target& cur) {
+    const bool horiz = d == nav::Dir::Left || d == nav::Dir::Right;
+    const float vis = horiz ? l.x1 - l.x0 : l.y1 - l.y0;
+    const float item = cur.kind == pad_nav::Target::Kind::List ? vis : (horiz ? cur.x1 - cur.x0 : cur.y1 - cur.y0);
+    const float len = std::clamp(item * 1.1f, 0.3f * vis, 0.5f * vis);
+    // Por una linea sin botones si la hay (empezar el gesto sobre un boton podria pulsarlo al soltar).
+    const float lo = horiz ? l.y0 : l.x0, hi = horiz ? l.y1 : l.x1, mid = (lo + hi) * 0.5f;
+    float line = mid;
+    for (int k = 0; k < 20; ++k) {
+      const float c = mid + static_cast<float>((k + 1) / 2) * (k % 2 ? 12.f : -12.f);
+      if (c < lo + 0.1f * (hi - lo) || c > hi - 0.1f * (hi - lo)) continue;
+      const nav::Swipe sw = nav::SwipeFor(d, horiz ? l.cx() : c, horiz ? c : l.cy(), len);
+      const bool clear = std::none_of(nav_targets_.begin(), nav_targets_.end(), [&](const pad_nav::Target& t) {
+        return horiz ? (c >= t.y0 && c <= t.y1 && std::max(sw.x0, sw.x1) >= t.x0 && std::min(sw.x0, sw.x1) <= t.x1)
+                     : (c >= t.x0 && c <= t.x1 && std::max(sw.y0, sw.y1) >= t.y0 && std::min(sw.y0, sw.y1) <= t.y1);
+      });
+      if (clear) {
+        line = c;
+        break;
+      }
+    }
+    const nav::Swipe sw = nav::SwipeFor(d, horiz ? l.cx() : line, horiz ? line : l.cy(), len);
+    std::vector<std::pair<int, int>> pts;
+    constexpr int kSteps = 10;
+    for (int k = 0; k <= kSteps; ++k) {
+      const float f = static_cast<float>(k) / kSteps;
+      pts.emplace_back(static_cast<int>(sw.x0 + (sw.x1 - sw.x0) * f), static_cast<int>(sw.y0 + (sw.y1 - sw.y0) * f));
+    }
+    pts.push_back(pts.back());  // quieto un momento antes de soltar: pasa una pagina, sin inercia
+    pts.push_back(pts.back());
+    if (!StartNavGesture(std::move(pts))) return;
+    log::Info("nav: desplazar {} ({:.0f},{:.0f}) -> ({:.0f},{:.0f})", l.path, sw.x0, sw.y0, sw.x1, sw.y1);
+    nav_scroll_ = {true, l.ch, d, cur.cx(), cur.cy()};
+    nav_scan_.Reset();
+  }
+
+  // Deslizador enfocado: izquierda/derecha arrastran el "handle" un decimo del recorrido.
+  void NavSlide(const pad_nav::Target& t, nav::Dir d) {
+    float hx = t.hx, hy = t.hy;
+    if (float x0, y0, x1, y1; t.handle && pad_nav::WorldBox(t.handle, x0, y0, x1, y1)) {
+      hx = (x0 + x1) * 0.5f;
+      hy = (y0 + y1) * 0.5f;
+    }
+    const float dx = (t.x1 - t.x0) * 0.1f * (d == nav::Dir::Right ? 1.f : -1.f);
+    const float to = std::clamp(hx + dx, t.x0, t.x1);
+    std::vector<std::pair<int, int>> pts;
+    constexpr int kSteps = 4;
+    for (int k = 0; k <= kSteps; ++k)
+      pts.emplace_back(static_cast<int>(hx + (to - hx) * static_cast<float>(k) / kSteps), static_cast<int>(hy));
+    pts.push_back(pts.back());
+    if (StartNavGesture(std::move(pts))) log::Info("nav: deslizador {} {:.0f} -> {:.0f}", t.path, hx, to);
+  }
+
+  std::vector<nav::TabItem> NavTabItems() const {
+    std::vector<nav::TabItem> items;
+    for (const auto& t : nav_targets_)
+      items.push_back({t.kind == pad_nav::Target::Kind::Button ? t.path : std::string(), t.frame, {t.x0, t.y0, t.x1, t.y1}});
+    return items;
+  }
+
+  // Atras con el foco visible: si la pantalla tiene su propio boton de volver/cerrar/cancelar, se pulsa ese (la ventana
+  // de Ajustes no responde a la tecla Atras de Android); si no, la tecla Atras de siempre (en el menu principal abre
+  // "Salir del juego").
+  bool NavBack() {
+    if (!nav_visible_ || !mapper_.nav_mode()) return false;
+    static constexpr std::string_view kNames[] = {"back", "btnback", "btn_back", "backbtn", "close", "btnclose",
+                                                  "btn_close", "closebtn", "btncancel", "cancel"};
+    for (const auto& t : nav_targets_) {
+      std::string last = t.path.substr(t.path.rfind('.') + 1);
+      for (auto& ch : last) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+      if (std::find(std::begin(kNames), std::end(kNames), last) != std::end(kNames)) {
+        NavTap(t, "atras");
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Ordenes de este frame (despues de mapper_.Update, antes del step del juego).
+  void HandleNav() {
+    AdvanceNavGesture();
+    const auto cmds = mapper_.TakeNav();
+    // La primera pulsacion solo muestra el foco (no mover ni pulsar a ciegas).
+    if (cmds.empty() || !nav_visible_ || nav_focus_ < 0 || NavBusy()) return;
+    using Cmd = input::Mapper::NavCmd;
+    for (const auto c : cmds) {
+      if (NavBusy()) break;
+      const pad_nav::Target cur = nav_targets_[static_cast<std::size_t>(nav_focus_)];
+      if (c == Cmd::Confirm) {
+        if (cur.kind == pad_nav::Target::Kind::Button) NavTap(cur, "aceptar");
+        continue;
+      }
+      if (c == Cmd::TabPrev || c == Cmd::TabNext) {
+        const int dir = c == Cmd::TabPrev ? -1 : 1;
+        if (const int n = nav::TabStep(NavTabItems(), dir); n >= 0) {
+          NavTap(nav_targets_[static_cast<std::size_t>(n)], dir < 0 ? "pestana anterior" : "pestana siguiente");
+          // Seccion nueva: el foco al primer elemento de su lista (arriba a la izquierda), si tiene.
+          if (!nav_gesture_.empty()) nav_scroll_ = {true, 0, nav::Dir::Right, 0.f, 0.f};
+        }
+        continue;
+      }
+      const nav::Dir d = c == Cmd::Up     ? nav::Dir::Up
+                         : c == Cmd::Down ? nav::Dir::Down
+                         : c == Cmd::Left ? nav::Dir::Left
+                                          : nav::Dir::Right;
+      const bool horiz = d == nav::Dir::Left || d == nav::Dir::Right;
+      if (cur.kind == pad_nav::Target::Kind::Slider && horiz) {
+        NavSlide(cur, d);
+        continue;
+      }
+      // En una lista con scroll, a lo largo de la lista: el siguiente de la lista; si no hay mas, desplazarla.
+      if (const auto* l = cur.list ? NavList(cur.list) : nullptr; l && l->horizontal == horiz) {
+        std::vector<nav::Box> boxes;
+        std::vector<int> idx;
+        int at = -1;
+        for (std::size_t i = 0; i < nav_targets_.size(); ++i) {
+          const auto& t = nav_targets_[i];
+          if (t.list != cur.list) continue;
+          if (static_cast<int>(i) == nav_focus_) at = static_cast<int>(boxes.size());
+          boxes.push_back({t.x0, t.y0, t.x1, t.y1});
+          idx.push_back(static_cast<int>(i));
+        }
+        if (const int n = nav::Next(boxes, at, d); n >= 0) {
+          SetNavFocus(idx[static_cast<std::size_t>(n)]);
+          nav_focus_auto_ = false;
+        } else {
+          NavScroll(*l, d, cur);
+        }
+        continue;
+      }
+      if (const int n = nav::Next(NavBoxes(), nav_focus_, d); n >= 0) {
+        SetNavFocus(n);
+        nav_focus_auto_ = false;
+      }
+    }
   }
 
   static bool PlayStationConnected() {
@@ -468,6 +854,68 @@ class GlThread {
     else log::Error("no se pudo escribir la captura {}", path.string());
   }
 
+  // Issue #11 (fase 0): sondea los elementos pulsables, los escribe en el log y guarda una captura con sus cajas.
+  void NavDump(int step, const std::string& name) {
+    const auto t0 = Clock::now();
+    pad_nav::Scanner scan;
+    scan.Step(iw_, ih_, step, ih_);
+    const auto& targets = scan.result();
+    const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+    log::Info("navdump {}: {} elementos, paso {} px, {:.1f} ms", name, targets.size(), step, ms);
+    for (std::size_t i = 0; i < targets.size(); ++i) {
+      const auto& t = targets[i];
+      log::Info("  [{}] {} ({}) caja ({:.0f},{:.0f})-({:.0f},{:.0f}) puntos {} alfa {:.2f} frame {}{} ch=0x{:08x}", i, t.path,
+                t.type, t.x0, t.y0, t.x1, t.y1, t.hits, t.alpha, t.frame, t.list ? " en lista" : "", t.ch);
+    }
+    for (const auto& l : scan.lists())
+      log::Info("  lista {} visible ({:.0f},{:.0f})-({:.0f},{:.0f}) {}{}", l.path, l.x0, l.y0, l.x1, l.y1,
+                l.horizontal ? "horizontal" : "vertical", l.scrolls ? " con scroll" : "");
+    for (const auto& d : scan.drag_areas())
+      log::Info("  arrastre {} caja ({:.0f},{:.0f})-({:.0f},{:.0f})", d.path, d.x0, d.y0, d.x1, d.y1);
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(iw_) * ih_ * 4);
+    GLint read_fb = 0, pack = 4;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fb);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &pack);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, direct_ ? 0 : fbo_);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, iw_, ih_, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, pack);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(read_fb));
+    static const std::uint8_t kColors[][3] = {{255, 40, 40}, {40, 255, 40}, {60, 140, 255}, {255, 230, 0},
+                                              {255, 0, 255}, {0, 255, 255}, {255, 140, 0}, {255, 255, 255}};
+    auto put = [&](int x, int y, const std::uint8_t* c) {
+      if (x < 0 || y < 0 || x >= iw_ || y >= ih_) return;
+      std::uint8_t* p = &px[(static_cast<std::size_t>(ih_ - 1 - y) * iw_ + x) * 4];  // glReadPixels: de abajo arriba
+      p[0] = c[0];
+      p[1] = c[1];
+      p[2] = c[2];
+      p[3] = 255;
+    };
+    for (std::size_t i = 0; i < targets.size(); ++i) {
+      const auto& t = targets[i];
+      const auto* c = kColors[i % std::size(kColors)];
+      const int x0 = static_cast<int>(t.x0), y0 = static_cast<int>(t.y0), x1 = static_cast<int>(t.x1), y1 = static_cast<int>(t.y1);
+      for (int k = 0; k < 3; ++k) {
+        for (int x = x0; x <= x1; ++x) {
+          put(x, y0 + k, c);
+          put(x, y1 - k, c);
+        }
+        for (int y = y0; y <= y1; ++y) {
+          put(x0 + k, y, c);
+          put(x1 - k, y, c);
+        }
+      }
+      // indice: i+1 marcas cuadradas en la esquina superior izquierda
+      for (std::size_t m = 0; m <= i && m < 12; ++m)
+        for (int dy = 0; dy < 6; ++dy)
+          for (int dx = 0; dx < 6; ++dx) put(x0 + 5 + static_cast<int>(m) * 9 + dx, y0 + 5 + dy, c);
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(s_.screens_dir, ec);
+    const auto path = s_.screens_dir / (name + ".png");
+    if (WritePngRgba(path, px.data(), iw_, ih_, true)) log::Info("navdump: captura {}", path.string());
+  }
+
   // ---- nativos ----
   void Touch(int action, int x, int y, int id) {
     if (online_ui::FilterTouch(action, id)) return;  // v0.4.0: un toque cierra el aviso "Coming soon"
@@ -599,6 +1047,7 @@ class GlThread {
       jni::call_native("GL2JNILib_resize", iw_, ih_);
     });
     online_ui::Init();  // v0.4.0 (issue #3): funciones en linea
+    pad_nav::Init();    // issue #11: navegacion de menus con el mando
     log::Info("bucle de juego: {}x{} interno, ventana {}x{}, vsync {}, limite {} fps", iw_, ih_, dw_, dh_, s_.vsync, s_.fps_limit);
   }
 
@@ -756,6 +1205,11 @@ class GlThread {
       if (w > 0 && h > 0) Resize(w, h);
     } else if (cmd == "quit") {
       quit_ = true;
+    } else if (cmd == "navdump") {  // navdump [paso] [nombre]: elementos pulsables (issue #11) + captura con sus cajas
+      int step = 16;
+      std::string name;
+      ss >> step >> name;
+      NavDump(step, name.empty() ? std::format("nav_{:06}", frame_) : name);
     } else if (cmd == "flashvis") {  // flashvis <nodo Flash> <0|1> (v0.4.0, para buscar nodos de los menus)
       std::string node;
       int v = 0;
@@ -824,7 +1278,11 @@ class GlThread {
         Resize(dw_, dh_);
         UpdateRect();
       }
-      mapper_.Update(TouchSink(), [this](int code) { AndroidKey(code); });
+      mapper_.Update(TouchSink(), [this](int code) {
+        if (code == 4 && NavBack()) return;
+        AndroidKey(code);
+      });
+      HandleNav();
       // v0.4.0: ocultar los botones en linea antes de que el juego dibuje el frame (lo vuelve a mostrar a veces).
       online_ui::Update(s_.hide_online);
 
@@ -965,7 +1423,29 @@ class GlThread {
   // v0.3.0 HUD. Valores de Application::XperiaToggleJoysticks: 0 = frame 0 del HUD, !=0 = frame 1 (verificado en QA).
   static constexpr int kSticksVisible = 0, kSticksHidden = 1;
   bool was_in_level_ = false, sticks_hidden_ = false;
+  // issue #11
+  pad_nav::Scanner nav_scan_;
+  std::vector<pad_nav::Target> nav_targets_;
+  int nav_focus_ = -1, nav_settle_ = 0;
+  std::vector<pad_nav::ListArea> nav_lists_;
+  std::vector<std::pair<int, int>> nav_gesture_;
+  std::size_t nav_gesture_i_ = 0;
+  struct {
+    bool active = false;
+    std::uint32_t list = 0;
+    nav::Dir dir = nav::Dir::None;
+    float x = 0, y = 0;
+  } nav_scroll_;
+  std::uint32_t nav_focus_ch_ = 0;
+  std::string nav_focus_path_;
+  float nav_fx_ = 0, nav_fy_ = 0;
+  bool nav_visible_ = false, nav_focus_auto_ = false;
+  int last_input_behavior_ = -2;
+
+
   unsigned last_raw_[3] = {};
+  std::string last_state_;
+
   unsigned last_daily_[3] = {~0u, ~0u, ~0u};
   bool saved_on_quit_ = false;
   Clock::time_point sticks_applied_{};

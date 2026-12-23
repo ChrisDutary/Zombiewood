@@ -11,8 +11,40 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-23
+
+### Added
+- **Navigate the game's menus with the gamepad** ([#11](https://github.com/ChrisDutary/Zombiewood/issues/11)). In every
+  screen that is not gameplay, the D-pad and the left stick move a pulsing yellow and orange highlight between the
+  game's buttons (main menu, shop, scene selection, movies, mission briefing, settings, Daily Jackpot, pop-ups, pause
+  menu, the revive pop-up, the results screen after a scene and the offers that follow it), `A` (Cross) presses the
+  highlighted button and `B` (Circle) goes back: it presses the screen's own back, close or cancel button when there is
+  one (the Settings window ignores Android's BACK key), otherwise it sends BACK as before. Holding a direction repeats.
+  Scrolling lists scroll when the highlight reaches their edge: the shop pages (a page with only locked items is
+  highlighted whole, so you can keep going) and the movie carousel, by sending the same swipe a finger would. On the
+  music and FX volume sliders left and right drag the slider. `L1`/`R1` (`LB`/`RB`) switch the shop sections and the
+  Settings pages (Sounds, Notifications, Language). The highlight and an ES/EN legend (PlayStation or Xbox glyphs) only
+  appear while the gamepad is the last device used; the first press only shows them. The first highlighted button
+  prefers Resume, Continue, Play or Go and is never a buy, upgrade, unlock, confirm, quit, restart or retry button when
+  there are others. While playing the twin-stick controls are unchanged; in the menus the right stick does nothing (it
+  used to touch the aim stick's place, which in the menus is the store button), and the HUD button hints only show
+  while playing. The port reads the game's current state (`GSLevel`, `GSLevelResult`…) and the Flash input mode to tell
+  gameplay from menus. The game has no gamepad navigation of its own: the port asks the game's Flash engine which
+  button a touch would hit (`src/frontend/pad_nav.*`, ANALYSIS §9) and sends a touch on the highlighted one. F1 →
+  *Controls*: on/off (`menu_nav`, on by default) and seven remappable *Menus* rows (accept, up, down, left, right,
+  previous tab, next tab; group `menu_nav` of `"input"`), also asked by the gamepad wizard; a `menu_nav` saved by an
+  earlier test build gets the missing rows with their defaults. New script command `navdump` and ctest `frontend_nav`
+  (9 tests).
+
 ### Changed
+
 - `docs/QA.md`: QA of the 0.4.0 Windows and Linux packages built from `335733d`.
+
+### Known issues
+- The unlock price on a locked movie poster cannot be highlighted with the gamepad (tap it with the mouse); the
+  Settings left column (Settings/Help/About) uses up/down, not `L1`/`R1`.
+- Tested by the owner with a DualSense on Windows; Xbox pads, Linux and macOS at run time were not tested.
+- No macOS package yet (as in 0.4.0): Mac users stay on 0.3.1.
 
 ## [0.4.0] — 2026-12-23
 

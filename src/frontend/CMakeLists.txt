@@ -1,11 +1,17 @@
 # Codigo comun + una implementacion por plataforma de platform.h (dialogos, informe de cierre, icono/cursor
 # incrustados) y de video.h (Media Foundation en Windows, AVFoundation en macOS; FFmpeg en Linux).
 add_library(zw_frontend STATIC window.cpp game.cpp input.cpp png.cpp
-                               settings.cpp setup.cpp menu.cpp saves.cpp cursor.cpp i18n.cpp hud.cpp online_ui.cpp update_check.cpp)
+                               settings.cpp setup.cpp menu.cpp saves.cpp cursor.cpp i18n.cpp hud.cpp online_ui.cpp pad_nav.cpp update_check.cpp)
 target_compile_definitions(zw_frontend PUBLIC ZW_VERSION="${PROJECT_VERSION}")
 target_link_libraries(zw_frontend PUBLIC zw_core zw_imgui zw_installer zw_hle_libc SDL2::SDL2
                                   PRIVATE zw_loader zw_cpu zw_hle_gles zw_hle_audio zw_jni zw_gles)
 target_include_directories(zw_frontend PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+# Issue #11: navegacion espacial de los menus con mando (solo cabecera, sin SDL ni datos del juego).
+if(BUILD_TESTING)
+  add_executable(zw_test_frontend_nav ${PROJECT_SOURCE_DIR}/tests/frontend/test_nav.cpp)
+  target_include_directories(zw_test_frontend_nav PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
+  add_test(NAME frontend_nav COMMAND zw_test_frontend_nav)
+endif()
 if(WIN32)
   target_sources(zw_frontend PRIVATE video.cpp platform_win.cpp)
   # mf*: videos; comdlg32: dialogo de abrir archivo; dbghelp: informe de cierre inesperado (MiniDumpWriteDump);

@@ -9,9 +9,12 @@
 #pragma once
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
+
+#include "frontend/nav_logic.h"
 
 namespace zw::input {
 
@@ -24,6 +27,8 @@ inline constexpr int kMousePointer = 0, kMovePointer = 1, kAimPointer = 2, kFirs
 class Mapper {
  public:
   static nlohmann::json DefaultConfig();
+  // Defaults + config del usuario (merge_patch), con las acciones de "menu_nav" que le falten.
+  static nlohmann::json Effective(const nlohmann::json& user);
   // `user` = objeto "input" de zombiewood.json (o null). Los nombres de tecla son los de SDL
   // (SDL_GetScancodeFromName: "W", "Space", "Left Shift"...); los de mando, los de SDL_GameController
   // ("a", "leftshoulder", "righttrigger"...).
@@ -59,6 +64,20 @@ class Mapper {
   bool pad_button(int b) const { return b >= 0 && b < 32 && pad_buttons_[b]; }
   bool any_pad_input() const { return any_pad_input_; }
 
+  // Issue #11: navegacion de los menus del juego. En modo navegacion (fuera de escena o en pausa) los botones de mando
+  // y teclas del grupo "menu_nav" (aceptar, arriba, abajo, izquierda, derecha, seccion anterior/siguiente) y el stick
+  // de mover dejan de tocar el HUD y se convierten en ordenes; el resto (B = Atras, Start...) sigue igual. Update() las
+  // acumula; TakeNav() las recoge una vez por frame.
+  enum class NavCmd { Up, Down, Left, Right, Confirm, TabPrev, TabNext };
+  void SetNavMode(bool on);
+  bool nav_mode() const { return nav_mode_; }
+  std::vector<NavCmd> TakeNav() { return std::exchange(nav_cmds_, {}); }
+  // ¿El ultimo dispositivo usado fue el mando (o una tecla de navegacion)? Entonces se dibuja el foco.
+  bool nav_input_last() const { return last_device_ == Device::Gamepad || (last_device_ == Device::Keyboard && nav_key_last_); }
+  // Primer boton de mando de una accion de navegacion ("confirm", "up"...) o de una tecla Android (4 = Atras); -1 si no hay.
+  int NavPadButton(const std::string& name) const;
+  int AndroidKeyPadButton(int code) const;
+
  private:
   struct Binding {
     std::vector<int> keys, pad_buttons, pad_triggers;
@@ -84,10 +103,16 @@ class Mapper {
     bool was_down = false;
   };
 
+  struct NavAction {
+    std::string name;
+    Binding bind;
+  };
+
   static Binding ParseBinding(const nlohmann::json& j);
   static void ParseStick(const nlohmann::json& j, Stick& s);
-  bool Pressed(const Binding& b) const;
-  bool Hit(const Binding& b) const;  // pulsado en algun momento desde el ultimo Update (aunque ya se soltara)
+  // `masked` = en modo navegacion, ignorar las teclas/botones reservados para navegar.
+  bool Pressed(const Binding& b, bool masked = false) const;
+  bool Hit(const Binding& b, bool masked = false) const;  // pulsado en algun momento desde el ultimo Update
   bool KeyDown(int sc) const { return sc >= 0 && sc < 512 && keys_[sc]; }
   void UpdateStick(Stick& s, float vx, float vy, const TouchFn& touch);
 
@@ -108,6 +133,13 @@ class Mapper {
   Stick move_, aim_;
   std::vector<Button> buttons_;
   std::vector<AndroidKey> android_keys_;
+  // navegacion de menus (issue #11)
+  std::vector<NavAction> nav_;
+  bool nav_mode_ = false, nav_key_last_ = false;
+  bool nav_key_mask_[512] = {}, nav_pad_mask_[32] = {};
+  nav::Repeater nav_rep_;
+  std::vector<NavCmd> nav_cmds_;
+  void UpdateNav();
   // raton
   bool mouse_left_ = false, mouse_aim_ = false;
   int mouse_x_ = 0, mouse_y_ = 0;

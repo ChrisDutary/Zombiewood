@@ -3,6 +3,7 @@
 #include <GLES2/gl2.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <format>
@@ -74,11 +75,17 @@ std::string JoinPad(const nlohmann::json& arr, bool ps) {
   return s;
 }
 
+// Nombre de una accion del grupo "menu_nav" (issue #11).
+std::string NavLabel(const std::string& n) {
+  const char* d = n == "confirm" ? T("aceptar") : n == "up" ? T("arriba") : n == "down" ? T("abajo") : n == "left" ? T("izquierda")
+                : n == "right" ? T("derecha") : n == "tab_prev" ? T("seccion anterior") : n == "tab_next" ? T("seccion siguiente")
+                : nullptr;
+  return std::string(T("Menus: ")) + (d ? d : n.c_str());
+}
+
 // json efectivo del input (defaults + usuario), como lo interpreta el Mapper.
 nlohmann::json EffectiveInput(const nlohmann::json& user) {
-  nlohmann::json cfg = input::Mapper::DefaultConfig();
-  if (user.is_object()) cfg.merge_patch(user);
-  return cfg;
+  return input::Mapper::Effective(user);
 }
 
 }  // namespace
@@ -144,7 +151,7 @@ bool Menu::ToastVisible() const {
   return s_->update_check && update::Available(tag, url) && (update_toast_until_ < 0 || update_toast_until_ > now);
 }
 
-bool Menu::Active() const { return ctx_ && (bar_ || s_->show_fps || !hints_.empty() || ToastVisible()); }
+bool Menu::Active() const { return ctx_ && (bar_ || s_->show_fps || !hints_.empty() || nav_.visible || ToastVisible()); }
 
 bool Menu::ProcessEvent(const SDL_Event& e) {
   if (!ctx_ || (!bar_ && !ToastVisible())) return false;
@@ -224,6 +231,7 @@ void Menu::Draw(int dw, int dh, const MenuStats& st) {
   }
   if (s_->show_fps) DrawFps(st);
   if (!hints_.empty()) DrawHints();
+  if (nav_.visible) DrawNav();
   DrawUpdateToast();
   ImGui::Render();
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -480,6 +488,8 @@ void Menu::DrawControls() {
       const int c = cfg["android_keys"][i].value("code", 0);
       return c == 4 ? std::string(T("Atras (BACK)")) : c == 82 ? std::string("Menu (MENU)") : T("Tecla Android ") + std::to_string(c);
     }
+    if (grp == "menu_nav" && cfg["menu_nav"].is_array() && i < cfg["menu_nav"].size())
+      return NavLabel(cfg["menu_nav"][i].value("name", std::string("?")));
     return id;
   };
   if (!capture_.empty() && !wizard_.empty())
@@ -555,8 +565,10 @@ void Menu::DrawControls() {
       const int c = k.value("code", 0);
       return c == 4 ? std::string(T("Atras (BACK)")) : c == 82 ? std::string("Menu (MENU)") : T("Tecla Android ") + std::to_string(c);
     });
+    list_rows("menu_nav", [](const nlohmann::json& k) { return NavLabel(k.value("name", std::string("?"))); });
     ImGui::EndTable();
   }
+  ImGui::TextDisabled("%s", T("Menus: el stick izquierdo tambien navega. Atras usa la tecla Atras (BACK)."));
   ImGui::Separator();
   float dz = cfg.value("deadzone", 0.25f);
   if (ImGui::SliderFloat(T("Zona muerta del mando"), &dz, 0.05f, 0.6f, "%.2f")) {
@@ -644,12 +656,18 @@ void Menu::DrawGamepad(nlohmann::json& cfg, bool& changed) {
     Changed();
   }
   ImGui::TextDisabled(T("El driver se aplica al reiniciar el juego."));
+  // Issue #11.
+  if (ImGui::Checkbox(T("Navegar los menus del juego con el mando"), &s_->menu_nav)) Changed();
+  ImGui::TextDisabled("%s", T("Cruceta o stick izquierdo para elegir, Aceptar para pulsar. En la partida no cambia nada."));
+
   // Asistente.
   if (ImGui::Button(wizard_.empty() ? T("Asistente: mapear con el mando") : T("Cancelar asistente"))) {
     if (wizard_.empty()) {
       for (std::size_t i = 0; cfg["buttons"].is_array() && i < cfg["buttons"].size(); ++i) wizard_.push_back(std::format("buttons.{}", i));
       for (std::size_t i = 0; cfg["android_keys"].is_array() && i < cfg["android_keys"].size(); ++i)
         wizard_.push_back(std::format("android_keys.{}", i));
+      for (std::size_t i = 0; cfg["menu_nav"].is_array() && i < cfg["menu_nav"].size(); ++i)
+        wizard_.push_back(std::format("menu_nav.{}", i));
       wizard_pos_ = 0;
       if (!wizard_.empty()) {
         capture_ = wizard_[0];
@@ -688,11 +706,16 @@ void Menu::DrawAbout(const MenuStats& st) {
 
 // Ayudas de botones (v0.3.0): insignias pequenas junto a los botones del HUD. Las formas de PlayStation se dibujan
 // con primitivas (sin arte de terceros ni fuentes especiales).
-void Menu::DrawHints() {
-  ImDrawList* dl = ImGui::GetBackgroundDrawList();
-  const float r = 17.0f, fs = 24.0f;  // insignias legibles sobre el HUD (la fuente por defecto de ImGui es de 13 px)
+namespace {
+// Ancho de la insignia de un boton (para colocar la leyenda).
+float GlyphWidth(const ButtonHint& h, float r, float fs) {
+  if (h.glyph != ButtonHint::Key && h.glyph != ButtonHint::PadText) return 2 * r;
+  return std::max(ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0.0f, h.text.c_str()).x + 16.0f, 2 * r);
+}
+
+void DrawGlyph(ImDrawList* dl, const ButtonHint& h, float r, float fs) {
   ImFont* font = ImGui::GetFont();
-  for (const auto& h : hints_) {
+  {
     const ImVec2 c(h.x, h.y);
     if (h.glyph == ButtonHint::Key || h.glyph == ButtonHint::PadText) {
       const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, h.text.c_str());
@@ -701,12 +724,13 @@ void Menu::DrawHints() {
       dl->AddRectFilled(a, b, IM_COL32(15, 18, 15, 210), h.glyph == ButtonHint::Key ? 5.0f : r);
       dl->AddRect(a, b, IM_COL32(170, 220, 120, 240), h.glyph == ButtonHint::Key ? 5.0f : r, 0, 2.0f);
       dl->AddText(font, fs, ImVec2(c.x - ts.x / 2, c.y - ts.y / 2), IM_COL32(245, 250, 240, 255), h.text.c_str());
-      continue;
+      return;
     }
     dl->AddCircleFilled(c, r, IM_COL32(15, 18, 15, 200));
     dl->AddCircle(c, r, IM_COL32(200, 200, 200, 220), 0, 1.5f);
     const float s = r * 0.5f;
     switch (h.glyph) {
+
       case ButtonHint::PsCross:
         dl->AddLine(ImVec2(c.x - s, c.y - s), ImVec2(c.x + s, c.y + s), IM_COL32(124, 178, 232, 255), 2.5f);
         dl->AddLine(ImVec2(c.x - s, c.y + s), ImVec2(c.x + s, c.y - s), IM_COL32(124, 178, 232, 255), 2.5f);
@@ -723,8 +747,63 @@ void Menu::DrawHints() {
     }
   }
 }
+}  // namespace
+
+void Menu::DrawHints() {
+  ImDrawList* dl = ImGui::GetBackgroundDrawList();
+  for (const auto& h : hints_) DrawGlyph(dl, h, 17.0f, 24.0f);  // legibles sobre el HUD (la fuente de ImGui es de 13 px)
+}
+
+// Issue #11: resplandor amarillo-anaranjado que late alrededor del boton enfocado (como el brillo de los botones del
+// juego) y una leyenda pequena abajo a la derecha. Todo con primitivas, sin arte del juego.
+void Menu::DrawNav() {
+  ImDrawList* dl = ImGui::GetBackgroundDrawList();
+  const double t = ImGui::GetTime();
+  const float pulse = 0.5f + 0.5f * static_cast<float>(std::sin(t * 5.0));  // ~0,8 latidos por segundo
+  const float pad = 4.0f + 3.0f * pulse;
+  const ImVec2 a(nav_.x0 - pad, nav_.y0 - pad), b(nav_.x1 + pad, nav_.y1 + pad);
+  const float round = std::min(18.0f, std::min(b.x - a.x, b.y - a.y) * 0.3f);
+  // Halo: capas cada vez mas anchas y transparentes (naranja), y un borde fino brillante (amarillo).
+  for (int i = 6; i >= 1; --i) {
+    const float g = static_cast<float>(i) * 3.5f;
+    const int alpha = static_cast<int>((90.0f + 110.0f * pulse) / static_cast<float>(i));
+    dl->AddRect(ImVec2(a.x - g, a.y - g), ImVec2(b.x + g, b.y + g), IM_COL32(255, 130, 10, alpha), round + g, 0, 4.0f);
+  }
+  dl->AddRectFilled(a, b, IM_COL32(255, 220, 60, static_cast<int>(22 + 28 * pulse)), round);
+  dl->AddRect(a, b, IM_COL32(255, 225, 50, 255), round, 0, 4.5f);
+
+  dl->AddRect(ImVec2(a.x + 2, a.y + 2), ImVec2(b.x - 2, b.y - 2), IM_COL32(255, 255, 210, static_cast<int>(90 * pulse)), round,
+              0, 1.5f);
+
+  if (nav_.legend.empty()) return;
+  const ImGuiViewport* vp = ImGui::GetMainViewport();
+  const float r = 13.0f, fs = 19.0f, gap = 8.0f, sep = 22.0f;
+  ImFont* font = ImGui::GetFont();
+  float w = 0;
+  // Un texto vacio junta el boton con el siguiente ("L1 R1 Seccion").
+  for (const auto& [g, text] : nav_.legend)
+    w += GlyphWidth(g, r, fs) + (text.empty() ? gap : gap + font->CalcTextSizeA(fs, FLT_MAX, 0, text.c_str()).x + sep);
+  w -= sep;
+  const float h = 2 * r + 10;
+  const ImVec2 p1(vp->Pos.x + vp->Size.x - 12, vp->Pos.y + vp->Size.y - 12), p0(p1.x - w - 20, p1.y - h);
+  dl->AddRectFilled(p0, p1, IM_COL32(10, 12, 10, 170), h / 2);
+  float x = p0.x + 10;
+  const float cy = (p0.y + p1.y) / 2;
+  for (auto [g, text] : nav_.legend) {
+    const float gw = GlyphWidth(g, r, fs);
+    g.x = x + gw / 2;
+    g.y = cy;
+    DrawGlyph(dl, g, r, fs);
+    x += gw + gap;
+    if (text.empty()) continue;
+    const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0, text.c_str());
+    dl->AddText(font, fs, ImVec2(x, cy - ts.y / 2), IM_COL32(245, 245, 235, 255), text.c_str());
+    x += ts.x + sep;
+  }
+}
 
 void Menu::DrawUpdateToast() {
+
   std::string tag, url;
   if (!s_->update_check || !update::Available(tag, url)) return;
   const double now = SDL_GetTicks64() / 1000.0;

@@ -31,6 +31,15 @@ nlohmann::json Mapper::DefaultConfig() {
     "android_keys": [
       { "code": 4,  "keys": ["Escape", "Backspace"], "pad": ["back", "b"] },
       { "code": 82, "keys": ["Tab"], "pad": ["guide"] }
+    ],
+    "menu_nav": [
+      { "name": "confirm", "keys": [], "pad": ["a"] },
+      { "name": "up",      "keys": [], "pad": ["dpup"] },
+      { "name": "down",    "keys": [], "pad": ["dpdown"] },
+      { "name": "left",    "keys": [], "pad": ["dpleft"] },
+      { "name": "right",   "keys": [], "pad": ["dpright"] },
+      { "name": "tab_prev", "keys": [], "pad": ["leftshoulder"] },
+      { "name": "tab_next", "keys": [], "pad": ["rightshoulder"] }
     ]
   })json");
 }
@@ -94,9 +103,25 @@ void Mapper::ParseStick(const nlohmann::json& j, Stick& s) {
   }
 }
 
-void Mapper::Configure(const nlohmann::json& user) {
+nlohmann::json Mapper::Effective(const nlohmann::json& user) {
   nlohmann::json cfg = DefaultConfig();
+  const nlohmann::json defaults_nav = cfg["menu_nav"];
   if (user.is_object()) cfg.merge_patch(user);
+  // merge_patch cambia las listas enteras: a un "menu_nav" guardado por una version anterior le faltarian las acciones
+  // nuevas (tab_prev / tab_next). Se anaden con su asignacion por defecto.
+  if (cfg["menu_nav"].is_array() && cfg["menu_nav"] != defaults_nav)
+    for (const auto& d : defaults_nav) {
+      const std::string name = d.value("name", std::string());
+      const bool has = std::any_of(cfg["menu_nav"].begin(), cfg["menu_nav"].end(), [&](const nlohmann::json& j) {
+        return j.is_object() && j.value("name", std::string()) == name;
+      });
+      if (!has) cfg["menu_nav"].push_back(d);
+    }
+  return cfg;
+}
+
+void Mapper::Configure(const nlohmann::json& user) {
+  const nlohmann::json cfg = Effective(user);
   deadzone_ = Num(cfg, "deadzone", 0.25f);
   trigger_threshold_ = Num(cfg, "trigger_threshold", 0.4f);
   mouse_touch_ = cfg.value("mouse_touch", true);
@@ -135,6 +160,19 @@ void Mapper::Configure(const nlohmann::json& user) {
       k.bind = ParseBinding(j);
       android_keys_.push_back(std::move(k));
     }
+  nav_.clear();
+  std::fill(std::begin(nav_key_mask_), std::end(nav_key_mask_), false);
+  std::fill(std::begin(nav_pad_mask_), std::end(nav_pad_mask_), false);
+  if (cfg.contains("menu_nav") && cfg["menu_nav"].is_array())
+    for (const auto& j : cfg["menu_nav"]) {
+      if (!j.is_object()) continue;
+      NavAction a;
+      a.name = Str(j, "name");
+      a.bind = ParseBinding(j);
+      for (int k : a.bind.keys) nav_key_mask_[k] = true;
+      for (int p : a.bind.pad_buttons) nav_pad_mask_[p] = true;
+      nav_.push_back(std::move(a));
+    }
   log::Info("[input] mapa: mover ({:.3f},{:.3f}) r {:.3f}; apuntar ({:.3f},{:.3f}) r {:.3f}; {} botones, {} teclas Android", move_.x,
             move_.y, move_.radius, aim_.x, aim_.y, aim_.radius, buttons_.size(), android_keys_.size());
 }
@@ -150,6 +188,7 @@ void Mapper::Key(int sc, bool down) {
   if (down) {
     key_hit_[sc] = true;
     last_device_ = Device::Keyboard;
+    nav_key_last_ = nav_key_mask_[sc];
   }
 }
 void Mapper::PadButton(int b, bool down) {
@@ -199,22 +238,71 @@ void Mapper::MouseMove(int x, int y) {
   }
 }
 
-bool Mapper::Pressed(const Binding& b) const {
+bool Mapper::Pressed(const Binding& b, bool masked) const {
   for (int k : b.keys)
-    if (KeyDown(k)) return true;
+    if (KeyDown(k) && !(masked && nav_key_mask_[k])) return true;
   for (int p : b.pad_buttons)
-    if (p >= 0 && p < 32 && pad_buttons_[p]) return true;
+    if (p >= 0 && p < 32 && pad_buttons_[p] && !(masked && nav_pad_mask_[p])) return true;
   for (int a : b.pad_triggers)
     if (a >= 0 && a < 8 && pad_axes_[a] > trigger_threshold_) return true;
   return false;
 }
 
-bool Mapper::Hit(const Binding& b) const {
+bool Mapper::Hit(const Binding& b, bool masked) const {
   for (int k : b.keys)
-    if (k >= 0 && k < 512 && key_hit_[k]) return true;
+    if (k >= 0 && k < 512 && key_hit_[k] && !(masked && nav_key_mask_[k])) return true;
   for (int p : b.pad_buttons)
-    if (p >= 0 && p < 32 && pad_hit_[p]) return true;
+    if (p >= 0 && p < 32 && pad_hit_[p] && !(masked && nav_pad_mask_[p])) return true;
   return false;
+}
+
+void Mapper::SetNavMode(bool on) {
+  if (on == nav_mode_) return;
+  nav_mode_ = on;
+  nav_rep_ = {};
+  nav_cmds_.clear();
+  log::Info("[input] navegacion de menus con el mando {}", on ? "activa" : "inactiva (escena)");
+}
+
+int Mapper::NavPadButton(const std::string& name) const {
+  for (const auto& a : nav_)
+    if (a.name == name && !a.bind.pad_buttons.empty()) return a.bind.pad_buttons.front();
+  return -1;
+}
+int Mapper::AndroidKeyPadButton(int code) const {
+  // Para la leyenda: si B/Circulo esta asignado, mostrarlo antes que Back/Create (por defecto son los dos).
+  for (const auto& k : android_keys_) {
+    if (k.code != code || k.bind.pad_buttons.empty()) continue;
+    for (int p : k.bind.pad_buttons)
+      if (p == SDL_CONTROLLER_BUTTON_B) return p;
+    return k.bind.pad_buttons.front();
+  }
+  return -1;
+}
+
+// Ordenes de navegacion de este frame: cruceta/teclas (o el stick de mover) con repeticion, y aceptar.
+void Mapper::UpdateNav() {
+  nav::Dir d = nav::Dir::None;
+  for (const auto& a : nav_) {
+    if (a.name == "confirm" || a.name == "tab_prev" || a.name == "tab_next") {  // una vez por pulsacion
+      if (Hit(a.bind))
+        nav_cmds_.push_back(a.name == "confirm" ? NavCmd::Confirm : a.name == "tab_prev" ? NavCmd::TabPrev : NavCmd::TabNext);
+      continue;
+    }
+    if (!(Pressed(a.bind) || Hit(a.bind))) continue;
+    if (a.name == "up") d = nav::Dir::Up;
+    else if (a.name == "down") d = nav::Dir::Down;
+    else if (a.name == "left") d = nav::Dir::Left;
+    else if (a.name == "right") d = nav::Dir::Right;
+  }
+  if (d == nav::Dir::None && move_.axis_x >= 0) d = nav::StickDir(pad_axes_[move_.axis_x], pad_axes_[move_.axis_y], 0.6f);
+  switch (nav_rep_.Step(d, SDL_GetTicks64())) {
+    case nav::Dir::Up: nav_cmds_.push_back(NavCmd::Up); break;
+    case nav::Dir::Down: nav_cmds_.push_back(NavCmd::Down); break;
+    case nav::Dir::Left: nav_cmds_.push_back(NavCmd::Left); break;
+    case nav::Dir::Right: nav_cmds_.push_back(NavCmd::Right); break;
+    default: break;
+  }
 }
 
 void Mapper::UpdateStick(Stick& s, float vx, float vy, const TouchFn& touch) {
@@ -262,7 +350,10 @@ void Mapper::Update(const TouchFn& touch, const KeyFn& key) {
       vy /= m;
       return;
     }
-    if (s.axis_x >= 0) {
+    // En los menus el stick de mover navega y el de apuntar no hace nada (tocaria la zona del stick, que en los menus
+    // cae encima del boton de la tienda).
+    if (s.axis_x >= 0 && !nav_mode_) {
+
       const float ax = pad_axes_[s.axis_x], ay = pad_axes_[s.axis_y];
       const float m = std::sqrt(ax * ax + ay * ay);
       if (m > deadzone_) {
@@ -295,17 +386,18 @@ void Mapper::Update(const TouchFn& touch, const KeyFn& key) {
   }
   UpdateStick(aim_, vx, vy, touch);
 
+  if (nav_mode_) UpdateNav();
   for (auto& b : buttons_) {
     // Un toque rapido (pulsar y soltar entre dos frames) cuenta como pulsado durante un frame.
-    const bool down = Pressed(b.bind) || (!b.active && Hit(b.bind));
+    const bool down = Pressed(b.bind, nav_mode_) || (!b.active && Hit(b.bind, nav_mode_));
     if (down == b.active) continue;
     b.active = down;
     touch(down ? 1 : 0, static_cast<int>(b.x * w_), static_cast<int>(b.y * h_), b.pointer);
   }
   for (auto& k : android_keys_) {
-    const bool held = Pressed(k.bind);
+    const bool held = Pressed(k.bind, nav_mode_);
     // El juego actua en key-up: enviar si se solto desde el ultimo frame, o si hubo un toque completo dentro de el.
-    if ((k.was_down && !held) || (!k.was_down && !held && Hit(k.bind))) key(k.code);
+    if ((k.was_down && !held) || (!k.was_down && !held && Hit(k.bind, nav_mode_))) key(k.code);
     k.was_down = held;
   }
   std::fill(std::begin(key_hit_), std::end(key_hit_), false);
