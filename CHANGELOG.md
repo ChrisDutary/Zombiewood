@@ -26,11 +26,26 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 - The exact FFmpeg source tarball (`ffmpeg-7.1.6.tar.xz`, checked against the pinned SHA-256) is written next to the
   Linux packages with its `.sha256`, to be attached to every release; `licenses/ffmpeg.txt`, `docs/LINUX.md` and the
   Linux `readme.txt` point to it.
+- **Hide online features** (F1 → *Graphics*, key `hide_online`, on by default; issue #3). The buttons that need
+  Gameloft's servers disappear: Gameloft LIVE and the green Gameloft logo in the main menu (also on the movie and
+  mission screens and in the Daily Jackpot), the Connect page and the Support and Privacy Policy buttons in the settings, and Gameloft LIVE and
+  Customer Support in the pause menu. MULTIPLAYER stays: instead of the window asking for Facebook, Gameloft LIVE or
+  Google+, it shows "Coming soon" in the game's own message window ("Próximamente" when the game is in Spanish). A
+  click or tap anywhere, `Esc` or the gamepad's `B` closes it. Turning the option off brings everything back at once.
+  The game files are not changed: the port uses the game's own functions (`FlashManager::SetVisible`, `CMenu::ShowMsg`)
+  and replaces `CMenu::showArenaLogin` in memory (see `docs/ANALYSIS.md` §11.1).
+  - The tutorial step after the first level that only lets you press MULTIPLAYER ("Let's head to the Solo
+    Challenge!") is skipped, so it no longer locks the main menu.
+  - As a side effect, `S` / left stick down in the settings no longer opens Privacy Policy, and `P` / `Enter` /
+    `Start` in the main menu no longer land on the Gameloft LIVE logo.
+- Script command `flashvis <node> <0|1>` (`--control`) to show or hide a node of the Flash menu while testing.
+- `hle::UnhookGuestFunction`, which undoes `hle::HookGuestFunction` (a compatible addition, `docs/CONTRACTS.md` §2.8).
 
 ### Changed
 - `docs/QA.md`: QA of the 0.3.1 Windows and Linux packages built from `aed2450`, and of the Linux videos.
 - `docs/LINUX.md`, `README.md`, `README.es.md` and the Linux `readme.txt`: "No videos yet" is gone; FFmpeg is listed
   among the third-party components.
+- `docs/QA.md`: QA of *Hide online features* on Windows and WSL2 (issue #3).
 
 ## [0.3.1] — 2026-12-18
 

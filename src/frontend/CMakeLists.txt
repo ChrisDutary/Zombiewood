@@ -1,7 +1,7 @@
 # Codigo comun + una implementacion por plataforma de platform.h (dialogos, informe de cierre, icono/cursor
 # incrustados) y de video.h (Media Foundation en Windows, AVFoundation en macOS; FFmpeg en Linux).
 add_library(zw_frontend STATIC window.cpp game.cpp input.cpp png.cpp
-                               settings.cpp setup.cpp menu.cpp saves.cpp cursor.cpp i18n.cpp hud.cpp update_check.cpp)
+                               settings.cpp setup.cpp menu.cpp saves.cpp cursor.cpp i18n.cpp hud.cpp online_ui.cpp update_check.cpp)
 target_compile_definitions(zw_frontend PUBLIC ZW_VERSION="${PROJECT_VERSION}")
 target_link_libraries(zw_frontend PUBLIC zw_core zw_imgui zw_installer zw_hle_libc SDL2::SDL2
                                   PRIVATE zw_loader zw_cpu zw_hle_gles zw_hle_audio zw_jni zw_gles)
