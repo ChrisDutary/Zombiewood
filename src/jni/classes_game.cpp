@@ -5,6 +5,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "core/clock.h"
 #include "core/log.h"
 #include "jni/internal.h"
 
@@ -33,9 +34,7 @@ Impl RetNull() {
 }
 Value Void() { return Value(); }
 
-std::int64_t NowMs() {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-}
+std::int64_t NowMs() { return clock::WallNowMs(); }  // reloj de pared (+ --clock-offset, solo QA)
 std::int64_t UptimeMs() {
   static const auto t0 = std::chrono::steady_clock::now();
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count() + 3600000;

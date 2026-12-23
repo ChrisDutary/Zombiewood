@@ -14,6 +14,7 @@ struct GameOptions {
   bool no_audio = false;          // --no-audio: AudioTrack nulo
   bool uncapped = false;          // --uncapped: sin vsync ni limite de fps (medir rendimiento)
   bool hidden = false;            // --hidden: ventana oculta (pruebas automaticas)
+  long long clock_offset = 0;     // --clock-offset=<segundos>: desplaza el reloj de pared del juego (QA, no se guarda)
   // Instalador (T9)
   std::filesystem::path install_apk;             // --install=<apk>: instalar desde ese APK sin dialogo
   std::vector<std::filesystem::path> obbs;       // --obb=<fichero.obb> (repetible) para el APK pequeno
