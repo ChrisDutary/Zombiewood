@@ -474,3 +474,32 @@ code on the three systems, and Cmd+Q, the Dock's *Quit* and SIGINT/SIGTERM reach
 event as on Linux and Windows. Also NOT TESTED: F1 → *Salir/Quit* with a real click (it sets the same `quit_` flag as the
 script's `quit`, which was tested; synthetic system-wide input was not used because the desktop was shared), a real
 Alt+F4 key press, the Linux packages (AppImage/tar.gz), native Linux, and a person playing by hand.
+
+## 0.4.0-test.1 — smoke test of the test packages (2026-12-23)
+
+Packages built from `test/v0.4.0` at `ca39874` (merge of `ChrisDutary/linux-videos`, `ChrisDutary/issue3-coming-soon`
+and `ChrisDutary/daily-pot` on `cfcc16a`, version 0.4.0) and renamed `*-0.4.0-test.1.*`: `tools/package.ps1 -Clean
+-Preset win-release-local` (ctest 8/8) and `tools/package-linux.sh --clean` in WSL2 Ubuntu 24.04 (ctest 8/8, FFmpeg LGPL
+checks passed, `ffmpeg-7.1.6.tar.xz` with the pinned SHA-256). Same PC: Windows 11 (build 26300), NVIDIA RTX 3060
+Laptop (ANGLE D3D11); WSLg with `SDL_VIDEODRIVER=wayland GALLIUM_DRIVER=d3d12`. Each package was installed with
+`--install=<copy of the APK> --install-only` into a scratch `ZOMBIEWOOD_HOME` (Windows: the zip extracted to an empty
+folder; Linux: the AppImage with `--appimage-extract-and-run`), then given a **copy** of a save (4,910 coins, 77 %,
+28/520). Input came from the port's `--control` commands only (`tap`, `sdlkey Escape`, `pad b`, `quit`); no input was
+sent to the desktop. Screenshots: the game's `shot`, and on Linux also `PrintWindow` of the WSLg window during the
+logo; kept outside the repository.
+
+| Test | Windows zip | Linux AppImage | Evidence |
+|---|---|---|---|
+| Install from the APK | ✅ | ✅ (second try) | 13 files, 0 warnings. The first Linux try ended after 0.1 s with `instalador: fallo … cancelado por el usuario` after a Wayland `invalid object (11)` message; the same command again worked. Not reproduced since |
+| Logo video | ✅ | ✅ seen | Windows 282 frames in 11.5 s; Linux 251 frames in 11.6 s (31 dropped late), 0 audio dropouts; the Linux logo photographed in the WSLg window |
+| Daily Jackpot without the Gameloft bar | ✅ | ✅ | screenshot of the jackpot (Windows) |
+| Main menu without LIVE / Gameloft logo | ✅ | ✅ | log `online: botones en linea ocultos (12)` |
+| MULTIPLAYER → "Coming soon" | ✅ | ✅ | "COMING SOON / A new multiplayer mode is on its way." in the game's window |
+| Close the notice | ✅ `Esc` | ✅ `pad b` | closed by the port's fallback (`el juego no cerro el aviso con Atras; cerrado a mano`) because the notice came right after closing the Daily Jackpot with its X, the case already noted in the issue #3 QA |
+| Settings without Support / Privacy / Connect | ✅ | — | Sounds / Notifications / Language only |
+| Spin the Daily Pot, quit with `quit`, start again | ✅ | ✅ | `cierre: Application::Save(false) -> 1` on every exit; the next start reads the same `giro=` and shows no Daily Pot (same day) |
+| Update notice | ✅ | — | `update_check.json` points to `v0.3.1` (drafts and `-test` tags are skipped; 0.4.0 is newer, so no notice) |
+
+NOT TESTED with these packages: the tar.gz and the macOS build (not built here), a person playing by hand, a physical
+gamepad, audio by ear, the intro video and a whole scene, the day change with `--clock-offset`, closing the window
+with its X, F1 → *Salir/Quit*, the game in Spanish, and native Linux (only WSL2).

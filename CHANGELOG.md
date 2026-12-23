@@ -61,6 +61,7 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
   among the third-party components.
 - `docs/QA.md`: QA of *Hide online features* on Windows and WSL2 (issue #3).
 - `docs/QA.md`: QA of the Daily Pot save on exit and `--clock-offset` on Windows and WSL2 (issue #12).
+- `docs/QA.md`: smoke test of the 0.4.0-test.1 Windows and Linux packages.
 
 ## [0.3.1] — 2026-12-18
 
