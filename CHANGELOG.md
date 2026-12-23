@@ -11,6 +11,17 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
+### Fixed
+- **Daily Pot always on day 1** ([#12](https://github.com/ChrisDutary/Zombiewood/issues/12)). The game keeps the Daily
+  Pot streak (and the shop, notifications…) in `saves/zomb.dat`, and only writes it at the end of a scene, when leaving
+  the shop, on *Collect* and from its own exit dialog; pausing does not save. On Android the app stays alive in the
+  background, but closing the port ends the process, so a spin made in the menus (and its prize) was lost and the next
+  day started again at DAY 1. Now every orderly exit of the port (closing the window, Alt+F4, F1 → *Salir/Quit*, Cmd+Q
+  and the Dock on macOS, SIGINT/SIGTERM on Linux and macOS) calls the game's own `Application::Save` once, **only when no
+  scene is loaded**: quitting in the middle of a scene still does not save, as in the original. The game's own exit
+  dialog already saves and is not saved twice. The day still comes from the computer's clock, as on Android: claim
+  between 24 and 48 hours after the last spin to move to the next day; after more than 48 hours the streak restarts.
+
 ### Added
 - **Videos on Linux**: the Gameloft logo, the intro and the "movie complete" video now play on Linux like on Windows
   (on the GL thread inside `GL2JNILib.step`, game audio paused and resumed, with sound, skipped by any key, click or
@@ -40,12 +51,16 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
     `Start` in the main menu no longer land on the Gameloft LIVE logo.
 - Script command `flashvis <node> <0|1>` (`--control`) to show or hide a node of the Flash menu while testing.
 - `hle::UnhookGuestFunction`, which undoes `hle::HookGuestFunction` (a compatible addition, `docs/CONTRACTS.md` §2.8).
+- `--clock-offset=<seconds>` (testing only, not saved to `zombiewood.json`): shifts the wall clock the game sees.
+- The log records the Daily Pot state when it changes (`daily pot: giro=… inicio=… dia=… (DAY n)`) and what the port
+  does on exit (`cierre: …`).
 
 ### Changed
 - `docs/QA.md`: QA of the 0.3.1 Windows and Linux packages built from `aed2450`, and of the Linux videos.
 - `docs/LINUX.md`, `README.md`, `README.es.md` and the Linux `readme.txt`: "No videos yet" is gone; FFmpeg is listed
   among the third-party components.
 - `docs/QA.md`: QA of *Hide online features* on Windows and WSL2 (issue #3).
+- `docs/QA.md`: QA of the Daily Pot save on exit and `--clock-offset` on Windows and WSL2 (issue #12).
 
 ## [0.3.1] — 2026-12-18
 

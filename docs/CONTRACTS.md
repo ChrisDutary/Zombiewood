@@ -5,6 +5,7 @@ The core's public API (`zw_cpu` + `zw_loader`) used by T4–T8. The headers are 
 | Header | Contents |
 |---|---|
 | `cpu/guest_memory.h` | `gaddr`, `g2h/h2g`, `GuestMemory` (pages + heap), `mem::` (read/write), `GPtr<T>` |
+| `core/clock.h` | `clock::SetWallOffset(seconds)`, `WallOffset()`, `WallNowUs()`, `WallNowMs()`: the wall clock the game sees (libc `time`/`gettimeofday`/`CLOCK_REALTIME`, `System.currentTimeMillis`, `Game.GetCurrentTime`); the offset comes from `--clock-offset` (QA). Monotonic clocks are not shifted |
 | `cpu/cpu.h` | `Cpu` (registers, per-thread data), `call_guest`, `threads::`, `cpu::`, `debug::`, `GuestFault`, `GuestExit`, `gi64/gu64` |
 | `cpu/hle.h` | `ZW_HLE*`, `hle::Register/StubFor/DefineData…`, `VaList`, `Varargs` |
 | `loader/loader.h` | `loader::Load/RunInit/CallJniOnLoad/FindSymbol/addr2sym`, `Module` |
@@ -590,7 +591,11 @@ zw::jni::JavaVM());`. (Done in T8, see below.)
 - `zw::RunGame(opts)`: UI (main) thread = SDL + steps 0–7 of ANALYSIS §4; GL thread = GLES context, steps 8–13 and the
   `GL2JNILib.step` loop + presentation. All input is injected between frames from the GL thread (`Game.nativeOnTouch`,
   `nativeOnKeyDown/Up`). Minimize → `GL2JNILib.pause` + `nativeVoxSuspend` + `audio::set_global_paused(true)`; restore → the
-  reverse. Closing the window → pause (the game saves) and `_Exit` (guest threads remain alive: there is no orderly teardown).
+  reverse. Every orderly exit (window close, Alt+F4, Cmd+Q/Dock, SIGINT/SIGTERM through `SDL_QUIT`, F1 → *Salir*,
+  `--frames`, script `quit`) ends the GL loop, which then calls the game's `Application::Save(false)` **once and only if
+  no scene is loaded** (`ZombiesGame+0x1c4 == 0` and `Application+0x11f70 != 0`; issue #12: pausing does not save
+  `zomb.dat`), then pause, then `_Exit` (guest threads remain alive: there is no orderly teardown). The game's own exit
+  (`Game.Exit` → `GuestExit`) skips that step: the game saved just before.
 - **Added to T5**: `hle::gles::SetDefaultFramebuffer(fbo)`: the guest's framebuffer 0 is a frontend FBO (RGBA8 +
   D24S8 at the internal resolution) copied to the window with `glBlitFramebuffer` (letterbox). `glBindFramebuffer(_, 0)` binds
   that FBO, and `GL_FRAMEBUFFER_BINDING` returns 0 while it is bound.

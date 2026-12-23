@@ -5,6 +5,7 @@
 #include <chrono>
 #include <thread>
 
+#include "core/clock.h"
 #include "core/log.h"
 #include "jni/internal.h"
 
@@ -258,11 +259,7 @@ void RegisterAndroidClasses() {
 
   DefineClass("java/lang/System")
       .Static("currentTimeMillis", "()J",
-              [](Call&) {
-                return Value::Int(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                      std::chrono::system_clock::now().time_since_epoch())
-                                      .count());
-              })
+              [](Call&) { return Value::Int(clock::WallNowMs()); })  // + --clock-offset (solo QA)
       .Static("nanoTime", "()J", [](Call&) {
         return Value::Int(
             std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());

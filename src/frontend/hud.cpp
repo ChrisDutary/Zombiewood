@@ -5,11 +5,17 @@
 
 namespace zw::hud {
 
-GameState Read() {
+namespace {
+gaddr Game() {
   static const gaddr sym = loader::FindSymbol("_ZN13SingletonFastI11ZombiesGameE10s_instanceE");
+  if (!sym || !GuestMemory::IsMapped(sym, 4)) return 0;
+  return mem::R32(sym);
+}
+}  // namespace
+
+GameState Read() {
   GameState st;
-  if (!sym || !GuestMemory::IsMapped(sym, 4)) return st;
-  const gaddr game = mem::R32(sym);
+  const gaddr game = Game();
   if (!game || !GuestMemory::IsMapped(game, 0x1d8)) return st;
   st.valid = true;
   st.level = mem::R32(game + 0x1c4);
@@ -23,6 +29,18 @@ GameState Read() {
   st.in_level = st.level != 0 && loaded_for == st.level;
   st.paused = st.in_level && st.pause_flag != 0;
   return st;
+}
+
+DailyBonus ReadDailyBonus() {
+  DailyBonus d;
+  const gaddr game = Game();
+  if (!game || !GuestMemory::IsMapped(game + 0x1e4, 0x34)) return d;
+  const gaddr db = game + 0x1e4;
+  d.valid = true;
+  d.claim = mem::R32(db + 0x14);
+  d.start = mem::R32(db + 0x18);
+  d.day = mem::R32(db + 0x30);
+  return d;
 }
 
 }  // namespace zw::hud
