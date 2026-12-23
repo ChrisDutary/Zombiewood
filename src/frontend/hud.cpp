@@ -1,5 +1,8 @@
 #include "frontend/hud.h"
 
+#include <string>
+
+
 #include "cpu/guest_memory.h"
 #include "loader/loader.h"
 
@@ -11,9 +14,30 @@ gaddr Game() {
   if (!sym || !GuestMemory::IsMapped(sym, 4)) return 0;
   return mem::R32(sym);
 }
+// Estado actual de la maquina de estados de Application (Application::XperiaToggleJoysticks hace lo mismo para saber si
+// esta en "GSLevel"): Application+0x20 = lista de estados (centinela), +0x24 = ultimo nodo; nodo+8 = GameState*;
+// GameState+4 = nombre (char[]).
+std::string StateName() {
+  static const gaddr sym = loader::FindSymbol("_ZN13SingletonFastI11ApplicationE10s_instanceE");
+  if (!sym || !GuestMemory::IsMapped(sym, 4)) return {};
+  const gaddr app = mem::R32(sym);
+  if (!app || !GuestMemory::IsMapped(app + 0x20, 8)) return {};
+  const gaddr tail = mem::R32(app + 0x24);
+  if (!tail || tail == app + 0x20 || !GuestMemory::IsMapped(tail + 8, 4)) return {};
+  const gaddr gs = mem::R32(tail + 8);
+  if (!gs || !GuestMemory::IsMapped(gs + 4, 32)) return {};
+  std::string s;
+  for (gaddr p = gs + 4; s.size() < 32; ++p) {
+    const char c = static_cast<char>(mem::R8(p));
+    if (!c || static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) > 0x7e) break;
+    s.push_back(c);
+  }
+  return s;
+}
 }  // namespace
 
 GameState Read() {
+
   GameState st;
   const gaddr game = Game();
   if (!game || !GuestMemory::IsMapped(game, 0x1d8)) return st;
@@ -28,6 +52,7 @@ GameState Read() {
   else if (st.loaded) loaded_for = st.level;
   st.in_level = st.level != 0 && loaded_for == st.level;
   st.paused = st.in_level && st.pause_flag != 0;
+  st.state = StateName();
   return st;
 }
 

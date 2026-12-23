@@ -146,6 +146,7 @@ virtual touches.
 | Medkit / weapon / pause / accept | `E` · `Q` · `P` · `Space` | `Y` · `RB`/`X` · `Start` · `A` |
 | Back / game menu | `Esc` · `Tab` | `Back`/`B` · `Guide` |
 | Port menu · screenshot · fullscreen | `F1` · `F12` · `F11` / `Alt+Enter` | — |
+| Game menus: choose · press | — | D-pad or left stick · `A` |
 
 Everything can be remapped from **F1 → Controles (Controls)** (*Cambiar* / Change, then press a key or button; *+* adds
 a second binding). `gamecontrollerdb.txt` includes SDL mappings for Windows gamepads; you can add your own.
@@ -155,6 +156,16 @@ PlayStation button names. Use **Asistente: mapear con el mando** (gamepad mappin
 pressing it on the controller, and *Intercambiar sticks* to swap which stick moves and which aims. If the controller is
 listed but nothing reacts, close Steam/DS4Windows (they can take exclusive control of PlayStation pads) or set
 *Driver de mandos* to *Compatibilidad* and restart.
+
+**Navigating the menus with the gamepad (since 0.4.1):** in every menu of the game (also the pause menu, revive, the
+results after a scene and the offers after them), the D-pad or the left stick moves a pulsing yellow highlight between
+the game's buttons, `A` (Cross) presses the highlighted button and `B` (Circle) goes back. Long lists (shop pages,
+movies) scroll when you reach their edge, left and right move the volume sliders, and `L1`/`R1` (`LB`/`RB`) switch the
+shop sections and the Settings pages. The highlight and a small legend only appear while you are using the gamepad
+(the first press shows them); with the mouse or keyboard nothing changes, and inside a scene the controls are the same
+as before. The first highlighted button is never a buy, unlock, confirm or quit button when there are others. Turn it
+off, or remap its buttons (the *Menús / Menus* rows), in **F1 → Controles (Controls)**; key `menu_nav`.
+
 
 ## Configuration
 

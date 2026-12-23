@@ -605,6 +605,23 @@ zw::jni::JavaVM());`. (Done in T8, see below.)
   default (`GuestExit`, caught by the GL thread); `play_cinematic` left unhooked (videos skipped → T9).
 - `input::Mapper`: pointer 0 = mouse, 1 = move stick, 2 = aim stick, 3+ = HUD buttons, 10+ = real fingers.
   HUD measurements at 1280×720: sticks at (170,590) and (1108,590), radius ≈ 82 px; they are fixed (not floating).
+- **Added (issue #11, compatible)**: `Mapper::SetNavMode(bool)`, `TakeNav()` (`NavCmd` Up/Down/Left/Right/Confirm/
+  TabPrev/TabNext, with key repeat for the directions), `nav_input_last()`, `NavPadButton(name)`,
+  `AndroidKeyPadButton(code)`, `Mapper::Effective(user)` (defaults + user config, plus the `menu_nav` actions a saved
+  list lacks; the F1 menu uses it too), and the `"menu_nav"` group of the input config (absent in older
+  `zombiewood.json` files, so the defaults apply). In nav mode the move stick's axes and the keys/buttons bound in
+  `menu_nav` stop pressing HUD buttons and Android keys; everything else is unchanged, and outside nav mode the Mapper
+  behaves exactly as before (in nav mode both sticks' axes are ignored). The game loop turns nav mode on with
+  `menu_nav` set and the F1 bar closed, outside a scene (`ZombiesGame+0x1c4 == 0`), in its pause menu, in any game state
+  other than `GSLevel`/`GSLoading` (`hud::GameState::state`, added) or in `GSLevel` with `pad_nav::InputBehavior() > 0`
+  (added). HUD button hints are only drawn while playing. `pad_nav::Scanner` (GL thread, after `GL2JNILib.step`) calls
+  guest code read-only (hit tests, `getBound`/`getWorldMatrix`, `SpriteInstance::getCurrentFrame`) and
+  `FlashManager::SetVisible` on `*.dragHandler` layers, restored within the same call; `Target` carries the frame, a
+  kind (button, slider, whole list page) and its scrolling list, and `lists()` the scrolling lists seen
+  (`pad_nav::WorldBox` gives a Character's box on screen). Its touches use pointer 0 (the mouse pointer), one point per
+  frame: a press is down, then up three frames later; a list scroll is a 10-frame swipe; a slider step is a short drag
+  from its handle. `Menu::SetNavHighlight` draws the highlight and legend (an empty legend text joins a button to the
+  next one); `Menu::Active()` counts it. Pure logic is in `frontend/nav_logic.h` (tested by `frontend_nav`).
 - Measured (win-release, RTX 3060 Laptop, 1280×720): 60 fps with vsync (step 2–9 ms); unlimited ≈ 490–520 fps in menus and
   130–210 fps in matches. The game uses real time: it does not depend on a fixed 30/60.
 

@@ -136,6 +136,7 @@ All keys are optional (the comments exist only on this page):
   "button_hints": true,                             // (0.3.0) key/button badges next to the HUD buttons
   "update_check": true,                             // (0.3.0) check GitHub releases once a day (cache: update_check.json)
   "hide_online": true,                              // (0.4.0) hide Gameloft LIVE, Connect, Support, Privacy Policy; MULTIPLAYER says "Coming soon"
+  "menu_nav": true,                                 // (0.4.1) navigate the game's menus with the gamepad (D-pad / left stick + highlight)
   "skip_videos": false, "play_logo": true,          // res/raw videos (logo at startup, intro, moviecomplete)
   "language": 0,                                    // 0 en,1 fr,2 de,3 es,4 it,5 pt,6 ja,7 ko,8 zh,9 ru (on restart)
   "backups_keep": 20,                               // number of save backup sets
@@ -148,7 +149,8 @@ All keys are optional (the comments exist only on this page):
 Top bar in the style of Ship of Harkinian, in English or Spanish (`ui_language`; it follows the system by default): **Zombiewood** (pause/resume, screenshot,
 quit), **Gráficos / Graphics** (backend on Windows, internal resolution, filtering, VSync, FPS limit, fullscreen, show FPS, skip
 videos, game language, menu language, cursor, touch sticks, button hints, hide online features), **Audio** (game and video volume, mute), **Controles / Controls** (remapping: "Cambiar" /
-Change, then press a key or gamepad button; "+" adds, "x" deletes; dead zone, mouse), **Carpetas / Folders** (open
+Change, then press a key or gamepad button; "+" adds, "x" deletes; dead zone, mouse; menu navigation with the gamepad
+and its *Menús / Menus* rows), **Carpetas / Folders** (open
 saves, backups, logs, screenshots, data; back up now) and **Ayuda / Help** (about, new version check). Changes are saved instantly to
 `zombiewood.json`; backend and game language require a restart. While the menu owns the mouse or keyboard, those events do
 not reach the game.
@@ -174,6 +176,29 @@ touches on the HUD, `src/frontend/input.cpp`):
 | Medkit / weapon / pause / accept (`>>`) | `E` · `Q` · `P` · `Space` | `Y` · `RB`/`X` · `Start` · `A` |
 | Back (BACK) / MENU | `Esc` · `Tab` | `Back`/`B` · `Guide` |
 | Port menu / PNG screenshot / fullscreen | `F1` · `F12` · `F11` or `Alt+Enter` | — |
+| Game menus (outside a scene and in its pause menu): choose / press / section | — | D-pad or left stick · `A` · `LB`/`RB` |
+
+**Menu navigation with the gamepad** (`menu_nav`, F1 → *Controls*, on by default; issue #11). In every screen that is not
+gameplay (outside a scene, and with a scene loaded: its pause menu, the revive pop-up, the results screen and what
+follows it; the loading screen excluded), the D-pad and the left stick (the *move* stick) move a pulsing yellow and
+orange highlight between the game's buttons, `A` (Cross) presses the highlighted one and `B` (Circle) goes back. The
+highlight and a small legend appear only while the gamepad was the last device used: the first press only shows it.
+Inside a scene nothing changes. The right stick does nothing in the menus. Gameplay is told apart from menus by the
+game's current state (`Application`'s state list: `GSLevel` while playing) and the Flash input mode (`RenderFX+0xe4`: 0
+while playing, 32 with a menu on top). The buttons are the ones the game's Flash engine would hit with a touch
+(`src/frontend/pad_nav.*`, see [ANALYSIS §9](ANALYSIS.md#9-input)); `A` sends a touch on the highlighted button. `B`
+presses the screen's own back, close or cancel button when there is one (the Settings window ignores Android's BACK
+key), otherwise it sends BACK as before. The first highlighted button avoids buy, upgrade, unlock, confirm, quit,
+restart and retry buttons when there are others. In a scrolling list (the shop pages, the movie carousel) a direction
+along the list with no more buttons that way scrolls it with a finger swipe, and the highlight enters the new items
+from that side; a page without buttons (only locked items) is highlighted whole. On a slider (music and FX volume)
+left and right drag it a tenth of its length. `LB`/`RB` (`L1`/`R1`) press the previous or next tab of the screen's tab
+row: sibling buttons named alike with a final number (`type_0`…`type_5` in the shop, `Sub1`…`Sub3` in Settings), where
+the selected one is in a different animation frame.
+
+The `menu_nav` group of `"input"` holds the bindings (`confirm`, `up`, `down`, `left`, `right`, `tab_prev`,
+`tab_next`); while navigating, the buttons and keys bound there do not press their HUD button. A `menu_nav` list saved
+without some of these actions (by an earlier test build) gets the missing ones with their default binding.
 
 The `"input"` object (merged over the defaults; `x`,`y` normalized 0–1, `radius` as a fraction of the height; keys =
 `SDL_GetScancodeFromName` names, gamepad = `SDL_GameController` names):
@@ -184,7 +209,11 @@ The `"input"` object (merged over the defaults; `x`,`y` normalized 0–1, `radiu
   "move_stick": { "x": 0.133, "y": 0.82, "radius": 0.105, "keys": {"up":"W","down":"S","left":"A","right":"D"}, "pad_stick": "left" },
   "aim_stick":  { "x": 0.866, "y": 0.82, "radius": 0.105, "keys": {"up":"Up","down":"Down","left":"Left","right":"Right"}, "pad_stick": "right" },
   "buttons": [ { "name": "botiquin", "x": 0.934, "y": 0.542, "keys": ["E"], "pad": ["y"] } ],
-  "android_keys": [ { "code": 4, "keys": ["Escape"], "pad": ["back"] } ]
+  "android_keys": [ { "code": 4, "keys": ["Escape"], "pad": ["back"] } ],
+  "menu_nav": [ { "name": "confirm", "keys": [], "pad": ["a"] }, { "name": "up", "keys": [], "pad": ["dpup"] },
+                { "name": "down", "keys": [], "pad": ["dpdown"] }, { "name": "left", "keys": [], "pad": ["dpleft"] },
+                { "name": "right", "keys": [], "pad": ["dpright"] }, { "name": "tab_prev", "keys": [], "pad": ["leftshoulder"] },
+                { "name": "tab_next", "keys": [], "pad": ["rightshoulder"] } ]
 }
 ```
 
@@ -196,7 +225,8 @@ without touching the system clock; monotonic clocks are not shifted; not saved t
 `--shot-every=N`, `--hidden` (hidden window; also skips the logo), `--install=<apk>`, `--obb=<file>`,
 `--install-only`, `--reinstall`, `--script=<file>` / `--control=<file>` (test commands: `wait`, `tap`,
 `down/move/up`, `key`, `sdlkey`, `pad`, `axis`, `mouse`, `shot`, `pause`, `resume`, `resize`, `quit`, `flashvis <node> <0|1>`
-(0.4.0: shows or hides a node of the game's Flash menus) and, from T9,
+(0.4.0: shows or hides a node of the game's Flash menus), `navdump [step] [name]` (issue #11: logs the buttons the gamepad
+navigation finds, with their animation frame, and the scrolling lists, and saves `screens/<name>.png` with their boxes) and, from T9,
 `menu [graphics|audio|controls|about|none]`, `wshot <name>` (screenshot of the window, including the menu),
 `remap <target> [add]` + `ui key <key>` / `ui pad <button>` (a real SDL event sent to the menu); with `--control` the
 lines appended to the file are executed as they arrive), `--load-only <so>` (load diagnostics with the real HLE) and
@@ -239,13 +269,13 @@ boost mesa`). These two lists have not been tested.
 ```sh
 cmake --preset linux-release      # or linux-debug
 cmake --build --preset linux-release
-ctest --preset linux-release      # the same 8 tests as on Windows
+ctest --preset linux-release      # the same 9 tests as on Windows
 ```
 
 The build directory is `$HOME/zw/build/<preset>` (outside the repository; under WSL keep it on the Linux file system,
-not under `/mnt/c`). All 8 tests run on Linux: `loader`, `cpu` (fastmem through dynarmic's `SIGSEGV` handler),
+not under `/mnt/c`). All 9 tests run on Linux: `loader`, `cpu` (fastmem through dynarmic's `SIGSEGV` handler),
 `hle_libc` (includes the case-insensitive VFS checks), `hle_gles` (needs a working EGL: a pbuffer context on the default
-display; Mesa's llvmpipe is enough), `hle_audio`, `jni`, `installer`, `core_and_cpu_deps`.
+display; Mesa's llvmpipe is enough), `hle_audio`, `jni`, `installer`, `frontend_nav`, `core_and_cpu_deps`.
 
 Run it from the build tree with `$HOME/zw/build/linux-release/src/frontend/zombiewood`. A build tree is writable, so
 `<home>` is the folder of the binary (portable mode); set `ZOMBIEWOOD_HOME` to keep your data elsewhere. See
@@ -404,7 +434,9 @@ that console, so the output of `--install`, `--load-only`, etc. still shows ther
 `zw_core` (log/config/paths/platform), `zw_installer` (T9: APK → data, zlib + a built-in SHA-256), `zw_loader`, `zw_cpu` (+ `zw_cpu_deps` =
 dynarmic), `zw_hle_libc`, `zw_hle_gles`, `zw_hle_audio`, `zw_jni`, `zw_frontend` (SDL2 window + GLES context, startup,
 GL thread, input; T9: wizard, ImGui menu, Media Foundation videos, save backups; 0.2.0: cursor) and the `zombiewood`
-executable. `ctest`: 8 tests, including `installer` (synthetic APKs, does not need the game data). zlib comes from
+executable. `ctest`: 9 tests, including `installer` (synthetic APKs, does not need the game data) and `frontend_nav`
+(the gamepad menu navigation geometry, `tests/frontend/`). zlib comes from
+
 vcpkg (declared in `vcpkg.json`, `find_package(ZLIB)`).
 
 Optional embedded resources (not versioned): `resources/zombiewood.ico` (`tools/make_icon.ps1`) and

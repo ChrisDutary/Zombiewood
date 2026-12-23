@@ -542,3 +542,78 @@ frames in 11.6 s). Not reproduced; probably a stray event from the desktop when 
 
 NOT TESTED with these packages: macOS (not built yet), a person playing by hand, a physical gamepad, audio by ear, the
 intro and a whole scene, the Daily Pot day change, and native Linux (only WSL2).
+
+## 0.4.1 — menu navigation with the gamepad (issue #11, 2026-12-23)
+
+Windows 11 Home (same PC as 0.4.0), build tree of `feature/gamepad-nav` (`win-release` configuration), scratch
+`ZOMBIEWOOD_HOME` with the data and a **copy** of the 0.4.0 test save (4,910 coins, 77 %), recreated before most runs.
+Gamepad input was **simulated**: `--control` `pad <button> down/up` lines go into the same `Mapper::PadButton` path
+as SDL events. A DualSense was connected and detected (`DualSense Wireless Controller`, HIDAPI), so the legend showed
+PlayStation glyphs, but nobody pressed it. Evidence: window screenshots (`wshot`) and `navdump` logs in the scratch
+folder, outside the repository.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `ctest` Windows | ✅ 9/9 | includes the new `frontend_nav` (37 checks: main menu and shop layouts, edges, repeat, stick) |
+| `ctest` Linux, WSL2 Ubuntu 24.04 | ✅ 9/9 | build without warnings; the game itself was **not run** on Linux |
+| Main menu | ✅ | first press shows the highlight on CONTINUE; right → MULTIPLAYER → store; up/left back; left from CONTINUE reaches the top-left icons and the coin `+`; `A` on the store opens the shop |
+| Shop | ✅ | the items under the list's `dragHandler` are found; `A` on BUY bought an item in the copy (dollars 9 → 4); after the purchase the focus stays near |
+| Settings window | ✅ | `A` on the gear opens it; the hidden *Notifications* buttons (off screen, under the *Language* sheet) are no longer offered; `B` presses its back button and closes it (BACK alone does not) |
+| Exit dialog, scene unlock dialog | ✅ | main menu `B` → "Exit game", first focus **Cancel**; `A` → closes it |
+| Scene selection → briefing → START | ✅ | `A` on a locked scene asked to unlock it and the run accepted it (copy: dollars spent); START → "recommended weapon" pop-up with first focus on **GO**, not BUY |
+| Scene and pause menu | ✅ | log `navegacion … inactiva (escena)` inside the scene; `Start` → pause → focus on RESUME; down to QUIT → confirmation with focus on Cancel → back to the pause menu |
+| F1 → Controls | ✅ | checkbox and the five *Menus* rows; `remap menu_nav.0` + `ui pad x` → `"pad": ["x"]` saved in `zombiewood.json` |
+| Cost | ✅ | full scan 30–70 ms at 720p, spread over 8 frames (≈ 4–9 ms per frame) only while the highlight is visible; 60 fps kept in the logs |
+
+### After the owner's first test (2026-12-23)
+
+The owner tried the test zip with the DualSense: everything worked except the two screens after finishing a scene.
+Cause: the scene stays loaded there (`ZombiesGame+0x1c4 != 0`), so navigation stayed off. Fixed by reading the game
+state and the Flash input mode (ANALYSIS §9). Re-tested with simulated input (D-pad, `A` and the right stick through
+`axis`): a script aimed and shot with the right stick and pressed `A` every 10 s from the scene on.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| Revive pop-up (tutorial, free) | ✅ | input mode 32 → navigation on, focus `reviveBTN_1.buyBTN` (the only button), `A` revives, input mode 0 → off again |
+| Revive pop-up (paid) | ✅ | first focus **`failBTN`** (give up), not the paid revive |
+| Results screen (`GSLevelResult`) | ✅ | navigation on; first focus on `victory.invoice.btn_next` (`>>`); the HUD button hints no longer show there |
+| Offer after the results (`ContextPromo`) | ✅ | first focus on the close `X` (`btnCancel`), not BUY NOW; `A` → scene selection |
+| Full loop with only `A` | ✅ | scene → revive → give up → results → offer → scene selection → briefing → PLAY → new scene |
+| Right stick in the menus | ✅ | ignored (it used to touch the aim stick's place, over the store button) |
+
+Not reached: a scene **won** (the script never finished one; the results screen is the same state) and `GSLevelUp`.
+Skipping the logo and videos with a gamepad button uses the existing path (`VideoShouldSkip` also takes `PadButton`),
+but `--control` commands do not run during a video, so it was **NOT TESTED** here.
+
+Known limits of that build: the focus could not scroll lists (shop items beyond the visible ones, movies), and
+sliders (music/FX volume) and tabs had no special handling (`A` tapped them like a finger).
+
+### After the owner's second test, phase 2 (2026-12-23)
+
+The owner tried the second test zip (`0.4.0-nav-test2`) with the DualSense, including the screens after a scene and
+skipping the opening video with the gamepad: everything worked. Phase 2 (lists, sliders, tabs) was then tested the
+same way as above: simulated `pad` lines, same PC, scratch home with a copy of the save.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `ctest` Windows | ✅ 9/9 | `frontend_nav` now 64 checks (tabs, list entry, swipe direction added) |
+| `ctest` Linux, WSL2 Ubuntu 24.04 | ✅ 9/9 | build without warnings; the game itself was **not run** on Linux |
+| Shop pages | ✅ | right from the last column swipes the list (log `nav: desplazar …shopItemList (1000,399) -> (759,399)`), one page per press, focus on the first column of the same row; a page with only locked items is highlighted whole and right keeps going; left comes back, entering on the last column |
+| Shop sections | ✅ | `R1` → next section (`type_1` → `type_2`), focus on the first item; `L1` → back; legend shows `L1 R1 Seccion` (`Tab` in English) |
+| Settings sliders | ✅ | down to the FX slider (slot and handle are one highlight); left ×3 moved the handle 738 → 702 → 671 → 647 px, right moved it back to 678 |
+| Settings pages | ✅ | `R1` → *Notifications* → *Language*, `L1` ×2 → *Sounds*; the left column (Settings/Help/About) is not taken as tabs |
+| Movie carousel (`GSActs`) | ✅ | right/left move one poster per press; `A` on a locked poster did nothing (dollars unchanged) |
+| Daily Jackpot | ⚠️ partial | `navdump` finds its plain buttons (*SPIN!*, lever, prize list, `X`; then the prize window's OK); this run pressed them with scripted taps, **not** with the gamepad navigation |
+| Test package (`tools\package.ps1 -Clean`) | ✅ | ctest 9/9 inside the script; the packaged `zombiewood.exe` shows the zombie cursor, scrolls a shop page and switches section with `R1` |
+| Phase 1 loop again | ✅ | the scripted loop of the first test (menus → scene → revive → results → offer → briefing → scene) still works; a level-up pop-up (`upgrade_complete`, `go`) showed up and opened the shop |
+
+Known limits: the unlock price on a locked movie poster cannot be highlighted (it is not a separate target for the
+game); the Settings left column (Settings/Help/About) works with up/down, not with `L1`/`R1`.
+
+**Owner's test (2026-12-23):** the owner tried this third test zip (`0.4.0-nav-test3`) with the DualSense on
+Windows and reported it working; it was released as 0.4.1.
+
+NOT TESTED: the left
+stick (only the D-pad was injected; the stick shares the same path, `StickDir` is covered by ctest), Xbox glyphs,
+keyboard bindings for `menu_nav`, a vertical scrolling list (none found in the game's menus; handled by the same code),
+Linux and macOS at run time, resolutions other than 1280×720.

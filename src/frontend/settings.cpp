@@ -58,6 +58,7 @@ Settings Settings::Load(const GameOptions* opt) {
   s.button_hints = ConfigGet(cfg, "button_hints", true);
   s.update_check = ConfigGet(cfg, "update_check", true);
   s.hide_online = ConfigGet(cfg, "hide_online", true);
+  s.menu_nav = ConfigGet(cfg, "menu_nav", true);
   s.pad_driver = ConfigGet<std::string>(cfg, "pad_driver", "auto");
   if (s.pad_driver != "auto" && s.pad_driver != "compat") s.pad_driver = "auto";
   s.audio_latency = ConfigGet<std::string>(cfg, "audio_latency", "normal");
@@ -114,6 +115,7 @@ void Settings::MergeInto(nlohmann::json& cfg) const {
   cfg["button_hints"] = button_hints;
   cfg["update_check"] = update_check;
   cfg["hide_online"] = hide_online;
+  cfg["menu_nav"] = menu_nav;
   cfg["skip_videos"] = skip_videos;
   cfg["play_logo"] = play_logo;
   cfg["language"] = language;

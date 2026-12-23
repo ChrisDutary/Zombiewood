@@ -45,7 +45,7 @@ export PATH=~/zw/tools/bin:$PATH VCPKG_ROOT=~/zw/vcpkg
 ```sh
 cmake --preset mac-release      # or mac-debug; the first time vcpkg builds SDL2, ANGLE (Metal), zlib, boost: ~5 min
 cmake --build --preset mac-release
-ctest --preset mac-release      # the same 8 tests as on Windows and Linux
+ctest --preset mac-release      # the same 9 tests as on Windows and Linux
 ```
 
 The build directory is `$HOME/zw/build/<preset>`; the result is `src/frontend/Zombiewood.app` (unsigned; run

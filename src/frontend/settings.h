@@ -38,6 +38,7 @@ struct Settings {
   bool button_hints = true;          // ayudas de botones (tecla / boton del mando) junto al HUD
   bool update_check = true;          // consultar GitHub (una vez al dia) por una version nueva
   std::string pad_driver = "auto";       // "auto" (HIDAPI) | "compat" (sin HIDAPI, si Steam/DS4Windows bloquean el mando); al reiniciar
+  bool menu_nav = true;              // issue #11: navegar los menus del juego con el mando (cruceta / stick izquierdo)
   bool hide_online = true;           // v0.4.0: ocultar Gameloft LIVE, Connect, Support... y "Coming soon" en MULTIPLAYER
   std::string audio_latency = "normal";  // "low" (80 ms) | "normal" (150 ms) | "safe" (250 ms); al reiniciar
   int AudioLatencyMs() const { return audio_latency == "low" ? 80 : audio_latency == "safe" ? 250 : 150; }

@@ -557,9 +557,74 @@ JNI signatures (all `static`, `(JNIEnv*, jclass, …)`):
   of the left virtual stick and moves proportionally; right stick/mouse = a second pointer on the right stick; `Esc` = `nativeOnKeyUp(4)`. The exact positions
   of the sticks on the HUD have to be measured at runtime [NC].
 
+### Menu navigation with the gamepad (issue #11)
+
+The menus are the Flash movie `zombies.swf` run by Gameloft's gameswf/RenderFX. There is **no native D-pad
+navigation**: `RenderFX::sendControllerState`, `sendKeyState` and `forceFlashInputBehavior` have no callers, and
+`setFocus` is only called from its own update/reset. The SWF does have 107 `focus_in`/`focus_out` frame labels;
+`FlashManager::GotoFrame(node, label, play)` visibly changes `MainMenu.Multiplayer` (bigger, lit bulbs) but not the
+`SubMenus` icons nor the store button, so the port draws its own highlight for every button.
+
+The port finds the buttons by asking the engine what a touch would hit, the same query `RenderFX::updateCursor`
+(`0x7cab64`) makes for each touch:
+
+- `FlashManager+0x24` = `RenderFX*`; `RenderFX+0x28` = `Root*`; top character = `Root+0x10` if `RenderFX+0xe4 & 2`,
+  else `CharacterHandle::getCharacter(RenderFX+0x2c)`.
+- Screen point → `Root::screenToLogical` → twips (×20). Before the test a `Transform` (identity +
+  `postTranslate(-W/2·20, -H/2·20, 0)`, `W/H` = `Root::getMovieWidth/Height`) is pushed on `gameswf::s_render_handler`
+  (vtable `+0x44`, popped with `+0x48`), and `top->vtable[+0x68](top, x·20, y·20, line3d)` returns the `Character*`,
+  with `line3d = {0, 0, -render_handler[+8], (lx-W/2)·20, (ly-H/2)·20, 0}`. About 15–20 µs per point.
+- `Character+0x48` = `gameswf::String*` name (byte 0 = short length, or `0xff` → characters at `+0xc`); `+0x44` parent
+  (weak proxy at `+0x40`, alive byte at proxy `+4`); `getWorldCxForm` returns `+0x5c` (alpha = `[+24] + [+28]/255`).
+- Touches: `FlashManager::OnEvent` keeps up to 4 cursors at `RenderFX+0x118` (stride `0x10`: x, y, down, id).
+
+What the hit test returns that is not a button, and how the port treats it:
+
+| Seen | Example | Treatment |
+|---|---|---|
+| Full-screen backgrounds and modal layers | `MainMenu`, `newShop.overlay` (`GenericCharacter`), `Popups.*.btnLayer` | dropped: more than half the screen, type `GenericCharacter`, or `btnLayer` |
+| Developer and drag areas | `cheatBtn` (invisible, top), `Player_A2P_0.rotateArea` | dropped by name |
+| Drag layer of scrolling lists | `newShop…shopItemList.dragHandler` covers the shop items | hidden for a moment with `FlashManager::SetVisible` (restored before the next frame) so the items below are seen; a touch on an item still works through it |
+| Pages parked off screen | Settings: the *Notifications* buttons stay at `x ≥ 992`, under the *Language* sheet, and still take touches | dropped when they still hit 5 columns beyond the screen edge |
+
+**Telling gameplay from menus.** `ZombiesGame+0x1c4` (`CLevel*`) stays set on the results screen, so it is not enough.
+The current game state is the last node of `Application`'s state list (`Application::XperiaToggleJoysticks` reads it
+to check for `"GSLevel"`): `Application+0x20` list sentinel, `+0x24` last node, node `+8` = `GameState*`, name as a
+`char[]` at `GameState+4`. Seen: `GSLoading`, `GSMainMenu`, `GSTakes`, `GSMissionInfo`, `GSShop`, `GSLevel`,
+`GSLevelResult` (`GSLevelUp` exists, not seen yet). Inside `GSLevel`, `RenderFX+0xe4` (`FlashManager::SetInputBehaviour`)
+is 0 while playing and 32 with the pause menu or the revive pop-up (`menu_Hud.scenecomplete.revive.{reviveBTN_1.buyBTN,
+failBTN}`). After the results (`victory.invoice.btn_next`) the game may show `ContextPromo` (`btnCancel` closes it).
+
+The Settings window ignores `KEYCODE_BACK`; its `Popups.Options.Fade.back` button closes it. The pause menu is
+`menu_Ingame.{Resume,Restart,Settings,Quit}BTN`; before a mission the game may show `Popups.recommendedWeapon`
+(`go` / `buy`); after a level up, `Popups.upgrade_complete.upgrade_popUP.go` (opens the shop).
+
+**Lists, sliders and tabs (phase 2).**
+
+- A Character's box on screen: `vtable[+0x120]` (`getBound`, in the parent's space; `Rect` = `{xmin, xmax, ymin, ymax}`
+  in twips), then the parent's `Character::getWorldMatrix` (`+0x7c`) and `Matrix::transform(Rect*)`, as
+  `CharacterHandle::getWorldBound` does. To screen pixels use the inverse of `Root::screenToLogical`, which is linear;
+  `Root::logicalToScreen` does not give the hit test's coordinates (x off by about 25 %).
+- Scrolling lists are ancestors named `…List`: `newShop.goodsBar.goods_equip.shopItemList` (items under `items.item_N`,
+  recycled per page; a `dragHandler` child covers the visible part, `(479,171)-(1280,628)` at 720p) and
+  `menu_Acts.act0.filmList` (`GSActs`, the movie carousel: only the centred poster takes touches). The list's own box
+  sticks out of the visible part in the scroll direction (horizontal for both). A finger swipe of 240–400 px over 10
+  frames, held still for 2 frames before release, turns one shop page or moves the carousel by one poster. A shop page
+  can have only locked items and no buttons. Tapping a locked poster does nothing; its unlock price is not a separate
+  hit-test target.
+- Volume sliders: `Popups.Options.Fade.SoundPage.{MusicSlider,SFXSlider}.{slot,handle}`; dragging the handle moves it
+  (the input behaviour reads 16 while dragging).
+- Tabs: the selected one is in another frame of its sprite (`SpriteInstance::getCurrentFrame`): shop
+  `newShop.goodsBar.top_all.type_0…type_5` (selected frame 1, others 0); Settings pages `Popups.Options.Fade.Sub1…Sub3`
+  (*Sounds*, *Notifications*, *Language*; selected 40, others 49). The left column `tab2…tab4` (Settings, Help, About)
+  are all in frame 0 and the selected one does not take touches.
+- Daily Jackpot (`Popups.SlotMachine`): `Redeem` (*SPIN!*), `Hand_Lever`, `PayTable`, `btnClose`; after a spin,
+  `JackPotWindow.btn_OK`. While its tutorial runs, `btnClose` does not close it until the first spin.
+
 ---
 
 ## 10. Threads
+
 
 `pthread_create` has 4 call sites:
 

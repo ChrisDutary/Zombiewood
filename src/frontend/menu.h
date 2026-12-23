@@ -3,6 +3,7 @@
 #pragma once
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <SDL.h>
@@ -28,6 +29,13 @@ struct ButtonHint {
   enum Glyph { Key, PsCross, PsCircle, PsSquare, PsTriangle, PadText } glyph = Key;
   float x = 0, y = 0;  // centro de la insignia
   std::string text;    // tecla ("E", "Space") o boton ("RB", "A", "R1")
+};
+
+// Issue #11: foco de la navegacion con mando sobre un boton del juego (pixeles de la ventana) y leyenda de botones.
+struct NavHighlight {
+  bool visible = false;
+  float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  std::vector<std::pair<ButtonHint, std::string>> legend;  // insignia + texto ya traducido ("Aceptar", "Atras")
 };
 
 // Acciones que el menu pide al hilo GL / UI.
@@ -60,6 +68,7 @@ class Menu {
   bool Active() const;
   // Ayudas de botones a dibujar este frame (vacio = ninguna).
   void SetHints(std::vector<ButtonHint> hints) { hints_ = std::move(hints); }
+  void SetNavHighlight(NavHighlight h) { nav_ = std::move(h); }
   // Entrega un evento SDL a ImGui (solo si la barra esta visible). Devuelve true si el menu se lo queda
   // (no debe llegar al juego): captura de tecla para remapear, o ImGui quiere raton/teclado.
   bool ProcessEvent(const SDL_Event& e);
@@ -74,6 +83,7 @@ class Menu {
   void DrawAbout(const MenuStats& st);
   void DrawFps(const MenuStats& st);
   void DrawHints();
+  void DrawNav();
   bool ToastVisible() const;
   void DrawUpdateToast();
   void Changed();  // guarda zombiewood.json
@@ -96,6 +106,7 @@ class Menu {
   std::string status_;
   double status_until_ = 0;
   std::vector<ButtonHint> hints_;
+  NavHighlight nav_;
   double update_toast_until_ = -1;  // -1 = aun no mostrado
 };
 
