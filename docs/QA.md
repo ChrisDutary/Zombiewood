@@ -507,3 +507,13 @@ MULTIPLAYER tap was sent while the menu was still animating in and did nothing, 
 NOT TESTED with these packages: the macOS build (not built here), a person playing by hand, a physical
 gamepad, audio by ear, the intro video and a whole scene, the day change with `--clock-offset`, closing the window
 with its X, F1 → *Salir/Quit*, the game in Spanish, and native Linux (only WSL2).
+
+### Rebuild with the icon and cursor, and the owner's test (2026-12-23)
+
+The first packages had been built without the optional, unversioned `resources/zombiewood.ico` and
+`resources/zombiewood_cursor.bin` (they were not in the build checkout), so the Windows exe had no icon and the system
+cursor. Both packages were rebuilt from `0b8c134` with them (`tools/package.ps1 -Clean`, `tools/package-linux.sh
+--clean`: ctest 8/8, packaging checks passed, `zw_embed: cursor si, icono si` on Linux) and replaced in the draft
+release. The new exe logs `cursor: zombi 48px` and contains no machine path. The owner then installed the Windows zip
+over their game folder, confirmed the zombie cursor and tested the build by hand on Windows. The Linux packages were
+not re-run after the rebuild.
