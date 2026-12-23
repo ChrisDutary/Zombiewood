@@ -37,6 +37,7 @@
 #include "frontend/input.h"
 #include "frontend/update_check.h"
 #include "frontend/menu.h"
+#include "frontend/online_ui.h"
 #include "frontend/platform.h"
 #include "frontend/png.h"
 #include "frontend/saves.h"
@@ -469,10 +470,12 @@ class GlThread {
 
   // ---- nativos ----
   void Touch(int action, int x, int y, int id) {
+    if (online_ui::FilterTouch(action, id)) return;  // v0.4.0: un toque cierra el aviso "Coming soon"
     if (trace_input_) log::Info("[input] touch action {} ({}, {}) id {}", action, x, y, id);
     jni::call_native("Game_nativeOnTouch", action, x, y, id);
   }
   void AndroidKey(int code) {
+    if (online_ui::FilterAndroidKey(code)) return;  // v0.4.0: Atras (Esc / B) cierra el aviso "Coming soon"
     log::Info("[input] tecla Android {} (down+up)", code);
     jni::call_native("Game_nativeOnKeyDown", code);
     jni::call_native("Game_nativeOnKeyUp", code);
@@ -595,6 +598,7 @@ class GlThread {
       glViewport(0, 0, iw_, ih_);
       jni::call_native("GL2JNILib_resize", iw_, ih_);
     });
+    online_ui::Init();  // v0.4.0 (issue #3): funciones en linea
     log::Info("bucle de juego: {}x{} interno, ventana {}x{}, vsync {}, limite {} fps", iw_, ih_, dw_, dh_, s_.vsync, s_.fps_limit);
   }
 
@@ -649,7 +653,7 @@ class GlThread {
   //   wait <frames> | tap <x> <y> [frames] | down|move|up <id> <x> <y> | key <keycode Android>
   //   sdlkey <nombre SDL> down|up | pad <boton> down|up | axis <eje> <valor> | shot [nombre]
   //   mouse <left|right> <down|up> <x> <y> | mousemove <x> <y>
-  //   pause | resume | resize <w> <h> | quit | # comentario
+  //   pause | resume | resize <w> <h> | quit | flashvis <nodo> <0|1> | # comentario
   void ExecCommand(const std::string& line) {
     std::istringstream ss(line);
     std::string cmd;
@@ -752,6 +756,11 @@ class GlThread {
       if (w > 0 && h > 0) Resize(w, h);
     } else if (cmd == "quit") {
       quit_ = true;
+    } else if (cmd == "flashvis") {  // flashvis <nodo Flash> <0|1> (v0.4.0, para buscar nodos de los menus)
+      std::string node;
+      int v = 0;
+      ss >> node >> v;
+      if (!online_ui::SetNodeVisible(node, v != 0)) log::Warn("[script] flashvis: pelicula Flash sin cargar");
     } else {
       log::Warn("[script] comando desconocido: {}", cmd);
     }
@@ -816,6 +825,8 @@ class GlThread {
         UpdateRect();
       }
       mapper_.Update(TouchSink(), [this](int code) { AndroidKey(code); });
+      // v0.4.0: ocultar los botones en linea antes de que el juego dibuje el frame (lo vuelve a mostrar a veces).
+      online_ui::Update(s_.hide_online);
 
       const auto t0 = Clock::now();
       jni::call_native("GL2JNILib_step");

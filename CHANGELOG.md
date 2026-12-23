@@ -23,12 +23,44 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
   between 24 and 48 hours after the last spin to move to the next day; after more than 48 hours the streak restarts.
 
 ### Added
+- **Videos on Linux**: the Gameloft logo, the intro and the "movie complete" video now play on Linux like on Windows
+  (on the GL thread inside `GL2JNILib.step`, game audio paused and resumed, with sound, skipped by any key, click or
+  gamepad button), with FFmpeg (`src/frontend/video_linux.cpp`). Frames that are already late are dropped so the picture
+  stays in step with the sound on slow screens (WSLg shows about 20 fps). Windows and macOS are unchanged.
+- `tools/build-ffmpeg-linux.sh`: builds the minimal LGPL-2.1-or-later FFmpeg 7.1.6 the Linux packages bundle (only the
+  MP4 demuxer, H.264/AAC decoders, libswscale and libswresample; no external libraries; tarball pinned by SHA-256).
+  CMake options `ZW_FFMPEG_ROOT` (use that build) and `ZW_REQUIRE_VIDEO`; without FFmpeg the build still works and the
+  videos are skipped. See [`docs/BUILD.md`](docs/BUILD.md#videos-ffmpeg).
+- `tools/package-linux.sh` builds that FFmpeg if needed, bundles its five libraries in `lib/` (dynamic linking, about
+  4 MB) with `licenses/ffmpeg.txt`, and fails if they are missing, not LGPL, or the binary has a RUNPATH other than
+  `$ORIGIN/lib`. New option `--ffmpeg-dir`.
+- The exact FFmpeg source tarball (`ffmpeg-7.1.6.tar.xz`, checked against the pinned SHA-256) is written next to the
+  Linux packages with its `.sha256`, to be attached to every release; `licenses/ffmpeg.txt`, `docs/LINUX.md` and the
+  Linux `readme.txt` point to it.
+- **Hide online features** (F1 → *Graphics*, key `hide_online`, on by default; issue #3). The buttons that need
+  Gameloft's servers disappear: Gameloft LIVE and the green Gameloft logo in the main menu (also on the movie and
+  mission screens and in the Daily Jackpot), the Connect page and the Support and Privacy Policy buttons in the settings, and Gameloft LIVE and
+  Customer Support in the pause menu. MULTIPLAYER stays: instead of the window asking for Facebook, Gameloft LIVE or
+  Google+, it shows "Coming soon" in the game's own message window ("Próximamente" when the game is in Spanish). A
+  click or tap anywhere, `Esc` or the gamepad's `B` closes it. Turning the option off brings everything back at once.
+  The game files are not changed: the port uses the game's own functions (`FlashManager::SetVisible`, `CMenu::ShowMsg`)
+  and replaces `CMenu::showArenaLogin` in memory (see `docs/ANALYSIS.md` §11.1).
+  - The tutorial step after the first level that only lets you press MULTIPLAYER ("Let's head to the Solo
+    Challenge!") is skipped, so it no longer locks the main menu.
+  - As a side effect, `S` / left stick down in the settings no longer opens Privacy Policy, and `P` / `Enter` /
+    `Start` in the main menu no longer land on the Gameloft LIVE logo.
+- Script command `flashvis <node> <0|1>` (`--control`) to show or hide a node of the Flash menu while testing.
+- `hle::UnhookGuestFunction`, which undoes `hle::HookGuestFunction` (a compatible addition, `docs/CONTRACTS.md` §2.8).
 - `--clock-offset=<seconds>` (testing only, not saved to `zombiewood.json`): shifts the wall clock the game sees.
 - The log records the Daily Pot state when it changes (`daily pot: giro=… inicio=… dia=… (DAY n)`) and what the port
   does on exit (`cierre: …`).
 
 ### Changed
-- `docs/QA.md`: QA of the 0.3.1 Windows and Linux packages built from `aed2450`.
+- `docs/QA.md`: QA of the 0.3.1 Windows and Linux packages built from `aed2450`, and of the Linux videos.
+- `docs/LINUX.md`, `README.md`, `README.es.md` and the Linux `readme.txt`: "No videos yet" is gone; FFmpeg is listed
+  among the third-party components.
+- `docs/QA.md`: QA of *Hide online features* on Windows and WSL2 (issue #3).
+- `docs/QA.md`: QA of the Daily Pot save on exit and `--clock-offset` on Windows and WSL2 (issue #12).
 
 ## [0.3.1] — 2026-12-18
 

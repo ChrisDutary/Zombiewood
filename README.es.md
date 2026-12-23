@@ -6,7 +6,7 @@ Runtime para jugar **Zombiewood 1.5.3** (juego de Android, de Gameloft) de forma
 juego (`libZombieWood.so`, ARM de 32 bits) con un cargador ELF propio, la ejecuta con un recompilador JIT (dynarmic) y
 sustituye Android por Windows: libc/pthread de bionic, OpenGL ES 2 (ANGLE sobre Direct3D 11), audio (SDL2), JNI, vídeo
 (Media Foundation) y entrada (teclado, ratón, mando → toques virtuales sobre el HUD). La versión de Linux es el mismo
-runtime con el OpenGL ES del sistema (Mesa) en lugar de ANGLE y, por ahora, sin vídeos; ver [`docs/LINUX.md`](docs/LINUX.md).
+runtime con el OpenGL ES del sistema (Mesa) en lugar de ANGLE y FFmpeg para los vídeos; ver [`docs/LINUX.md`](docs/LINUX.md).
 La versión de macOS usa ANGLE sobre Metal y AVFoundation para los vídeos; ver [`docs/MACOS.md`](docs/MACOS.md).
 
 > ## ⚠️ No incluye el juego
@@ -94,8 +94,10 @@ instalados, escribe o pega la ruta del APK en el campo de texto) y luego **Jugar
   (`$XDG_DATA_HOME/zombiewood`); el tar.gz los deja junto al binario. `ZOMBIEWOOD_HOME` tiene prioridad sobre ambos.
 - **Requisitos:** glibc 2.38 o superior (Ubuntu 24.04, Fedora 39, Debian 13…), X11 o Wayland, OpenGL ES 3.0 (Mesa o el
   driver del fabricante). SDL2 va incluido; las bibliotecas OpenGL ES/EGL son las del sistema.
-- **Límites conocidos:** los vídeos (logo, intro, "movie complete") se saltan por ahora; no hay opción *Backend* (es
-  solo de Windows); probado solo bajo WSL2 (allí, unos 20 fps en pantalla); mandos físicos y Steam Deck sin probar. Las
+- **Vídeos** (logo, intro, "movie complete"): se reproducen con un FFmpeg incluido (LGPL); cualquier tecla, clic o botón
+  del mando los salta.
+- **Límites conocidos:** no hay opción *Backend* (es solo de Windows); probado solo bajo WSL2 (allí, unos 20 fps en
+  pantalla, también en los vídeos); mandos físicos y Steam Deck sin probar. Las
   partidas son compatibles con la versión de Windows (copia `saves/`).
 
 Guía completa, solución de problemas (FUSE, renderizado por software, WSL2) y detalles (en inglés):
@@ -164,8 +166,13 @@ volúmenes, saltar vídeos, idioma (en, fr, de, es, it, pt, ja, ko, zh, ru; al r
 seguridad, y el **cursor zombi** (on/off y tamaño 32/48/64/96 px; claves `cursor` y `cursor_size`). Desde la 0.3.0
 también: **idioma del menú** (español/inglés, por defecto el del sistema), **sticks táctiles en pantalla** (automático /
 mostrar siempre / ocultar siempre), **ayudas de botones** junto al HUD y el **aviso de versión nueva** (*Ayuda → Acerca de*;
-en Linux necesita `curl` o `wget`). La referencia completa de claves, variables de entorno y opciones de línea de comandos
-está en [`docs/BUILD.md`](docs/BUILD.md).
+en Linux necesita `curl` o `wget`). Desde la 0.4.0, **Ocultar funciones en línea** (*Gráficos*, activada por defecto,
+clave `hide_online`) quita los botones que necesitan los servidores de Gameloft: Gameloft LIVE y el logo verde de
+Gameloft del menú principal y del Daily Jackpot, la página Connect y los botones Support y Privacy Policy de los ajustes, y Gameloft LIVE y
+Customer Support del menú de pausa. MULTIPLAYER se queda y muestra un aviso «Próximamente» en la ventana del propio
+juego («Coming soon» si el juego no está en español); un clic, `Esc` o `B` lo cierran. Al desactivar la opción vuelven
+los botones originales. No se modifica ningún archivo del juego. La referencia completa de claves, variables de entorno
+y opciones de línea de comandos está en [`docs/BUILD.md`](docs/BUILD.md).
 
 Las partidas están en `saves/` y el port hace copias automáticas en `saves_backup/` (al arrancar y cada vez que el juego
 sobrescribe un save). El juego guarda al terminar cada escena, en la tienda y en su propio diálogo de salida; al cerrar
@@ -284,9 +291,10 @@ El código propio de este repositorio es el runtime (cargador, HLE, frontend). U
 | [Boost](https://www.boost.org) (ICL, Variant; cabeceras) | requisito de dynarmic | Boost Software License |
 | [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) | mapeos de mandos (`gamecontrollerdb.txt`) | zlib |
 | Windows Media Foundation | vídeos H.264/AAC (Windows) | componente del sistema |
+| [FFmpeg](https://ffmpeg.org) 7.1.6 (libavformat, libavcodec, libavutil, libswscale, libswresample; compilación mínima de `tools/build-ffmpeg-linux.sh`, enlazada dinámicamente; solo Linux) | vídeos H.264/AAC (Linux) | LGPL 2.1 o posterior |
 | [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) | genera el AppImage (herramienta de empaquetado, no se distribuye) | MIT |
 
-Los textos de licencia completos viajan en `licenses/` dentro de cada paquete (los de Linux incluyen también las de las dependencias de SDL2 empaquetadas). *Zombiewood* es propiedad de sus respectivos titulares
+Los textos de licencia completos viajan en `licenses/` dentro de cada paquete (los de Linux incluyen también las de las dependencias de SDL2 empaquetadas, y `licenses/ffmpeg.txt` indica cómo se compiló FFmpeg; su código fuente exacto, `ffmpeg-<versión>.tar.xz`, va adjunto a cada release). *Zombiewood* es propiedad de sus respectivos titulares
 (Gameloft / TechJ5 Games); este proyecto no está afiliado a ellos, no redistribuye el código ni los datos del juego y requiere una copia legítima.
 
 ## Legal

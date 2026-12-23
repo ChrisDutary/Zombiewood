@@ -270,6 +270,14 @@ zw::hle::HookGuestFunction(zw::loader::FindSymbol("_Z14CheckDiskSpacev"), "zw_Ch
 
 Patches the function's entry with a jump to the stub (do it after `Load`, before that code runs).
 
+```cpp
+bool zw::hle::UnhookGuestFunction(gaddr fn);   // (0.4.0) restores the original bytes; false if `fn` was not hooked
+```
+
+The original bytes are saved the first time a function is hooked (hooking it again does not overwrite them). Unhook
+only when no guest thread can be running that function, e.g. on the GL thread between frames; hooking again afterwards
+works. Used by `src/frontend/online_ui.cpp` to switch `CMenu::showArenaLogin` on and off with the F1 option.
+
 ---
 
 ## 3. Host → guest: `call_guest` (`cpu/cpu.h`)
@@ -610,7 +618,8 @@ zw::jni::JavaVM());`. (Done in T8, see below.)
   do not clash with the files the game writes.
 - `Settings` (`frontend/settings.h`) is the model of `zombiewood.json`; `MergeInto` keeps unknown keys.
   `backend` → `ANGLE_DEFAULT_PLATFORM` before creating the window (ANGLE reads it with `GetEnvironmentVariable`).
-- `jni::hooks().play_cinematic` = `video::Play` (Media Foundation) on the GL thread, **inside** `GL2JNILib.step`: pauses Vox's
+- `jni::hooks().play_cinematic` = `video::Play` (Media Foundation on Windows, AVFoundation on macOS, FFmpeg on Linux;
+  same interface `frontend/video.h`, one implementation per platform) on the GL thread, **inside** `GL2JNILib.step`: pauses Vox's
   audio (`audio::set_global_paused`), presents to framebuffer 0 and restores the relevant GL state; when done it calls the
   native `GLUtils_SUtils_onVideoFinished` (empty). `logo_hd.mp4` plays before step 8.
 - ImGui menu: its own context on the GL thread; SDL events travel raw in `Ev::raw` and the menu can keep them

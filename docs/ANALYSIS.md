@@ -614,6 +614,50 @@ Gameloft's servers no longer exist; everything must answer "offline". Cut-off po
 Risk: screens that **wait** for a network response (GLLive login, `GameServerConfig.json`, "Arena" multiplayer, *cloud save*) might wait for a curl
 *timeout* instead of failing instantly; with `socket()` failing the error is immediate [I]. Story mode is offline [I].
 
+### 11.1 Online buttons in the Flash menus (v0.4.0, issue #3)
+
+The menus are the Flash movie `zombies.swf` (patch OBB). Buttons send a named event to `ZombiesGame::OnSetGameData`, which
+passes it to the active menu state. Everything below is from the disassembly and was checked on screen on Windows.
+
+- `FlashManager::SetVisible(const char* node, bool)` (`_ZN12FlashManager10SetVisibleEPKcb`) shows or hides a node by
+  name; `SingletonFast<FlashManager>::s_instance`, and `+0x24` is non-zero once the movie is loaded. The port hides, on every
+  frame before `GL2JNILib.step` (the game shows Gameloft LIVE again when it enters the main menu):
+  `FreemiumBar.GLLiveBtn`, `FreemiumBar.btnGameloft`, `FreemiumBar.btn_AGC` (Amazon, hidden from the factory), the
+  same three under `Popups.SlotMachine.FreemiumBar` (the Daily Jackpot has its own copy of the bar),
+  `Popups.Options.Fade.tab1` (Support), `.tab5` (Privacy Policy), `.Sub4` (Connect tab), `.ConnectPage`,
+  `menu_Ingame.gllive` and `menu_Ingame.AboutBTN` (Customer Support). With the option off it shows them again, except
+  `btn_AGC` and `ConnectPage` (the game shows that page itself when its tab is pressed).
+- MULTIPLAYER (`MainMenu.Multiplayer`) sends `LoadArena`. `GSMainMenu::OnSetGameData` (0x5a3dd2) then calls
+  `CMenu::showArenaLogin` (0x449b09, its only caller) when there is no session and the game believes it has internet
+  (`ZombiesGame+0x228`, which is 1 in the port), and after it `CTutorialManager::RequestTutorialState(2, 2)` and
+  `OnEvent(0x19)`. Otherwise it goes on to `SNManager::GetSNConnection(4)`. The port replaces `showArenaLogin` with
+  `hle::HookGuestFunction` and opens the game's own message window instead. The hook copies what `showArenaLogin`
+  sets before it opens its window (`CMenu+0x518 = 1`, `+0x519 = 0`, `CMenu::ShowAd(false, false)`), and when the notice
+  closes the port calls the game's own close, `CMenu::hideArenaLogin` (0x449abd: `ShowAd`,
+  `SetVisible("Popups.SelectConnect", false)`, `SetToTutorialStep(34)`). Without it the two posters stay disabled
+  (semi-transparent) after the notice.
+- Message window: `CMenu::ShowMsg(const string& title, const string& text, bool)` calls
+  `Popups.ShowMsg(title, text, bool)` and sets bit `0x2` of `CMenu+0x4c`; its OK button sends `MsgHide`, which only clears
+  that bit; `CMenu::HideMsg()` is `SetVisible("Popups.Message", false)`. The game's own "no internet" notice in the arena
+  calls it with an empty title and `true`. The `string` arguments are GNU COW strings, of which `ShowMsg` only reads the first
+  word (the pointer to the characters), so a guest word pointing to a C string is enough. `CMenu*` is `ZombiesGame+0x1c8`.
+  The title box fits about nine capital letters per line, which is why the Spanish title is written `PRÓXIMA- MENTE`.
+- Closing the notice: hiding `Popups.Message` by hand leaves it in the movie's popup stack, and the next Back (for
+  example in the settings) is swallowed. So the port closes it the game's way: a click anywhere sends Android BACK (key
+  4) to the game, and `Esc` / `B` pass through as BACK; later presses are swallowed until it is closed. If the bit has
+  not cleared after 30 frames, the port closes it by hand (`HideMsg`) and logs a warning. That happens after the Daily
+  Jackpot was closed with its X: the original game then also swallows the next Back (checked with the option off).
+- Game language: `MenuStringManager::CompareLanguage(const char*)` (static) with `"EN"`, `"FR"`, `"DE"`, `"IT"`, `"ES"`,
+  `"JA"`, `"KO"`, `"CN"`, `"BR"`, `"RU"`.
+- Tutorial: after the first level, group 3 step 32 ("Let's head to the Solo Challenge!") disables everything in the main
+  menu except MULTIPLAYER; the game ends it at step 34 when the connection window closes.
+  `SingletonFast<CTutorialManager>::s_instance`: `+5` active (byte), `+8` step, `+12` group. The port calls
+  `SetToTutorialStep(3, 34)` and `Deactivate()` when it sees steps 32-33; without `Deactivate` Esc stops working in the
+  settings. In the test the game went on with its tutorial and saved it as finished (step 75); the port still checks on
+  every frame, in case a save stops at step 32.
+- Not touched: the `+` buttons that buy coins and cash, the share buttons, "Free cash", the message envelope and the
+  challenge notice `Popups.arena_notification` ("Marty has challenged you…"), which is another way into the arena.
+
 ---
 
 ## 12. Risks and recommendations
