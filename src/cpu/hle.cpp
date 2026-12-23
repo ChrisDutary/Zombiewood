@@ -1,9 +1,11 @@
 #include "cpu/hle.h"
 
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 #include "core/log.h"
 #include "cpu/internal.h"
@@ -145,6 +147,37 @@ std::vector<std::pair<std::string, std::uint64_t>> CallCounts() {
   return out;
 }
 
+namespace {
+// Bytes originales de cada funcion parcheada por HookGuestFunction (clave: direccion sin el bit Thumb).
+std::mutex g_hook_mu;
+std::unordered_map<gaddr, std::vector<std::uint8_t>> g_hook_saved;
+
+void WriteCode(gaddr a, const std::uint8_t* code, gsize n) {
+  const Prot old = GuestMemory::ProtOf(a);
+  const Prot old2 = GuestMemory::ProtOf(a + n - 1);
+  GuestMemory::Protect(a, n, kProtRWX);
+  std::memcpy(g2h(a), code, n);
+  if ((a >> 12) == ((a + n - 1) >> 12)) {
+    GuestMemory::Protect(a, n, old);
+  } else {
+    GuestMemory::Protect(a, 1, old);
+    GuestMemory::Protect(a + n - 1, 1, old2);
+  }
+  cpu::InvalidateCode(a, n);
+}
+}  // namespace
+
+bool UnhookGuestFunction(gaddr fn) {
+  if (!fn) return false;
+  const gaddr a = fn & ~1u;
+  std::lock_guard lk(g_hook_mu);
+  auto it = g_hook_saved.find(a);
+  if (it == g_hook_saved.end()) return false;
+  WriteCode(a, it->second.data(), static_cast<gsize>(it->second.size()));
+  g_hook_saved.erase(it);
+  return true;
+}
+
 bool HookGuestFunction(gaddr fn, std::string_view name) {
   if (!fn) return false;
   const gaddr stub = StubFor(name);
@@ -162,17 +195,10 @@ bool HookGuestFunction(gaddr fn, std::string_view name) {
   p32(0xE51FF004u);  // ldr pc, [pc, #-4]
   p32(stub);
   if (!GuestMemory::IsMapped(a, n)) return false;
-  const Prot old = GuestMemory::ProtOf(a);
-  const Prot old2 = GuestMemory::ProtOf(a + n - 1);
-  GuestMemory::Protect(a, n, kProtRWX);
-  std::memcpy(g2h(a), code, n);
-  if ((a >> 12) == ((a + n - 1) >> 12)) {
-    GuestMemory::Protect(a, n, old);
-  } else {
-    GuestMemory::Protect(a, 1, old);
-    GuestMemory::Protect(a + n - 1, 1, old2);
-  }
-  cpu::InvalidateCode(a, n);
+  std::lock_guard lk(g_hook_mu);
+  // Se guardan los bytes originales solo la primera vez: un segundo Hook sobre la misma funcion no los pisa.
+  if (!g_hook_saved.contains(a)) g_hook_saved.emplace(a, std::vector<std::uint8_t>(g2h<std::uint8_t>(a), g2h<std::uint8_t>(a) + n));
+  WriteCode(a, code, n);
   return true;
 }
 

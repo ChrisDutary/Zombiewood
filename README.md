@@ -164,7 +164,12 @@ VSync, FPS limit, fullscreen, volumes, skip videos, language (en, fr, de, es, it
 gamepad dead zone, backups, and the **zombie cursor** (on/off and size 32/48/64/96 px; keys `cursor` and
 `cursor_size`). Since 0.3.0 also: **menu language**, **on-screen touch sticks** (automatic / always show / always
 hide), **button hints** next to the HUD and the **new version notice** (*Help → About*; on Linux it needs `curl` or
-`wget`). The full reference of keys, environment variables and command-line options is in [`docs/BUILD.md`](docs/BUILD.md).
+`wget`). Since 0.4.0, **Hide online features** (*Graphics*, on by default, key `hide_online`) removes the buttons that
+need Gameloft's servers: Gameloft LIVE and the green Gameloft logo in the main menu and the Daily Jackpot, the Connect page and the Support
+and Privacy Policy buttons in the settings, and Gameloft LIVE and Customer Support in the pause menu. MULTIPLAYER stays
+and shows a "Coming soon" notice in the game's own window ("Próximamente" when the game is in Spanish); a click,
+`Esc` or `B` closes it. Turning the option off brings the original buttons back. The game files are not changed. The
+full reference of keys, environment variables and command-line options is in [`docs/BUILD.md`](docs/BUILD.md).
 
 Saves are stored in `saves/`, and the port makes automatic copies in `saves_backup/` (at startup and every time the game
 overwrites a save).

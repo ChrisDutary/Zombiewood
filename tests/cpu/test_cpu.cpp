@@ -316,6 +316,21 @@ int main() {
       CHECK(call_guest<int>(Fn(kOff_t_callback), hle::StubFor("h_cb"), 20) == 1000);
     }
 
+    SECTION("UnhookGuestFunction");
+    {
+      // Un segundo Hook no pisa los bytes originales guardados; Unhook los restaura y solo funciona una vez.
+      CHECK(hle::HookGuestFunction(Fn(kOff_t_arm_add), "h_hooked"));
+      CHECK(hle::UnhookGuestFunction(Fn(kOff_t_arm_add)));
+      CHECK(call_guest<int>(Fn(kOff_t_arm_add), 4, 5, hle::StubFor("h_inc")) == 10);
+      CHECK(!hle::UnhookGuestFunction(Fn(kOff_t_arm_add)));
+      CHECK(hle::UnhookGuestFunction(Fn(kOff_t_callback)));
+      CHECK(call_guest<int>(Fn(kOff_t_callback), hle::StubFor("h_cb"), 20) == 20 * 2 + 5 + 100 + 1);
+      CHECK(hle::HookGuestFunction(Fn(kOff_t_arm_add), "h_hooked"));
+      CHECK(call_guest<int>(Fn(kOff_t_arm_add), 4, 5, hle::StubFor("h_inc")) == 1000);
+      CHECK(hle::UnhookGuestFunction(Fn(kOff_t_arm_add)));
+      CHECK(!hle::UnhookGuestFunction(0));
+    }
+
     SECTION("addr2sym");
     CHECK(debug::addr2sym(hle::StubFor("h_pow")) == "hle!h_pow");
   } catch (const GuestFault& f) {

@@ -269,6 +269,14 @@ zw::hle::HookGuestFunction(zw::loader::FindSymbol("_Z14CheckDiskSpacev"), "zw_Ch
 
 Patches the function's entry with a jump to the stub (do it after `Load`, before that code runs).
 
+```cpp
+bool zw::hle::UnhookGuestFunction(gaddr fn);   // (0.4.0) restores the original bytes; false if `fn` was not hooked
+```
+
+The original bytes are saved the first time a function is hooked (hooking it again does not overwrite them). Unhook
+only when no guest thread can be running that function, e.g. on the GL thread between frames; hooking again afterwards
+works. Used by `src/frontend/online_ui.cpp` to switch `CMenu::showArenaLogin` on and off with the F1 option.
+
 ---
 
 ## 3. Host → guest: `call_guest` (`cpu/cpu.h`)
