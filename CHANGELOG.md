@@ -11,6 +11,8 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-23
+
 ### Fixed
 - **Daily Pot always on day 1** ([#12](https://github.com/ChrisDutary/Zombiewood/issues/12)). The game keeps the Daily
   Pot streak (and the shop, notifications…) in `saves/zomb.dat`, and only writes it at the end of a scene, when leaving
@@ -61,6 +63,14 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
   among the third-party components.
 - `docs/QA.md`: QA of *Hide online features* on Windows and WSL2 (issue #3).
 - `docs/QA.md`: QA of the Daily Pot save on exit and `--clock-offset` on Windows and WSL2 (issue #12).
+- `docs/QA.md`: smoke test of the 0.4.0-test.1 Windows and Linux packages.
+- `docs/BUILD.md`: the release steps now check that the optional icon and cursor are in the build checkout.
+
+### Known issues
+- If MULTIPLAYER is pressed right after closing the Daily Jackpot with its X, the game ignores the first Back, so the
+  "Coming soon" notice is closed by the port itself after half a second.
+- Once, the first Linux run of the installer under WSLg closed after 0.1 s with a Wayland error; running it again worked.
+- Linux is still tested only under WSL2 (about 20 fps on screen, videos included).
 
 ## [0.3.1] — 2026-12-18
 

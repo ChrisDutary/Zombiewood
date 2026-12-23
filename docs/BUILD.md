@@ -387,6 +387,10 @@ that console, so the output of `--install`, `--load-only`, etc. still shows ther
 
 1. Date the version in `CHANGELOG.md`, merge into `main`, and build the packages from that commit with the three scripts
    (`tools/package.ps1` on Windows, `tools/package-linux.sh` on Linux, `tools/package-macos.sh` on a Mac).
+   Copy the optional `resources/zombiewood.ico` and `resources/zombiewood_cursor.bin` into the checkout you build from
+   first (they are not versioned): without them the build still succeeds, but the packages have no app icon and the
+   system cursor (CMake prints `Sin icono de la app` / `Sin cursor del juego`; the game logs `el ejecutable no trae cursor
+   zombi incrustado`). This happened to the first 0.4.0-test.1 packages.
 2. Tag that commit `vX.Y.Z` and create **one** GitHub release with the Windows zip, the AppImage, the tar.gz, the macOS
    zip (`Zombiewood-macOS-arm64-X.Y.Z.zip`), the FFmpeg source `ffmpeg-<ffmpeg version>.tar.xz` written by
    `tools/package-linux.sh` (LGPL source of the libraries bundled on Linux), and their `.sha256` files. The notes explain how to update on each system
