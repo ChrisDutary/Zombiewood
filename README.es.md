@@ -173,7 +173,7 @@ comprar, desbloquear, confirmar o salir si hay otros. Se desactiva, o se remapea
 **F1 → Controles**; clave `menu_nav`. El botón elegido se oscurece, como al pulsarlo; el port no
 dibuja ninguna caja ni línea alrededor.
 
-**Jugar una escena con el mando (issue #19):** `X`, `B` y `A` usan los iconos de poderes (arriba a la izquierda, abajo a
+**Jugar una escena con el mando (desde la 0.4.2):** `X`, `B` y `A` usan los iconos de poderes (arriba a la izquierda, abajo a
 la izquierda, derecha), `Back` (Create en un DualSense, Share en un DualShock 4: el pequeño a la izquierda del
 panel táctil) abre la tienda de la escena y `RB`/`R1` recarga el arma (`R` en el teclado, que ya
 no cambia de arma: eso es `Q`/`LB`/`L1`). Solo actúan mientras juegas; en los menús y en la pausa `A` y `B` siguen pulsando y

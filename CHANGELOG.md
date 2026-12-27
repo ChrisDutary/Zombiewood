@@ -11,6 +11,8 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
+## [0.4.2] — 2026-12-27
+
 ### Added
 - **Gamepad buttons for the scene** ([#19](https://github.com/ChrisDutary/Zombiewood/issues/19)): `X`, `B` and `A`
   use the power-up icons (top left, bottom left, right) and `Back`/`Select` opens the scene's store; keyboard `1`, `2`
