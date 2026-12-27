@@ -11,6 +11,49 @@ Each version is published as a release on [GitHub](https://github.com/ChrisDutar
 
 ## [Unreleased]
 
+### Added
+- **Gamepad buttons for the scene** ([#19](https://github.com/ChrisDutary/Zombiewood/issues/19)): `X`, `B` and `A`
+  use the power-up icons (top left, bottom left, right) and `Back`/`Select` opens the scene's store; keyboard `1`, `2`
+  and `3` use the power-ups too. They only act while playing: in the menus and the pause menu `A`/`B` keep pressing and
+  going back. A button whose icon is not on screen does nothing.
+- **Manual reload** ([#19](https://github.com/ChrisDutary/Zombiewood/issues/19)): `R` on the keyboard and `RB`/`R1` on
+  the gamepad call the game's own reload (`CPlayer::Reload`); its hint shows under the ammo counter. Remappable in
+  F1 → *Controls* (*recargar*).
+- **The gamepad shows the game's own selected state** ([#19](https://github.com/ChrisDutary/Zombiewood/issues/19)):
+  instead of the port's yellow highlight, the focused button plays its own `focus_in` animation from the game's Flash
+  menus (the same look as when it is pressed: darker, slightly smaller) and `focus_out` when the focus leaves it.
+  Buttons where that state does not darken them (START, the scene cards, the pause menu, the EQUIP buttons of the
+  scene's store) get the same darkening on their own color transform. Only if neither is possible, a dark shape on the button (measured by hiding it during one frame that is
+  not shown).
+- ctest `frontend_input`: migration of a saved control map.
+
+### Changed
+- On-screen button hints in a scene show only when the button does something: no weapon hint when there is a single
+  weapon (the usual case), and no store, power-up or medkit hint before the game shows that button (first scenes). The
+  DualSense's Create button is drawn with its symbol instead of its name; on a DualShock 4 it reads `Share`.
+- Switching weapon moves from `RB` to `LB`/`L1` (and keyboard `Q`); `R` and `X` no longer switch weapon: they are now
+  reload and a power-up. A `zombiewood.json`
+  with the old default map is moved to the new one; a map the user changed is kept, and new rows do not take a key or
+  button the user already gave to something else.
+- The F1 → *Controls* action column is wider (the new rows have longer names).
+
+### Fixed
+- `A` during a scene made the character shoot downwards: it touched the place of the intro dialog's `>>`, which is the
+  aim stick once the dialog is gone. Now it only touches there when a game button is there
+  ([#19](https://github.com/ChrisDutary/Zombiewood/issues/19)).
+- The gamepad highlight was misplaced, and mouse clicks missed, after changing the internal resolution while the game
+  was running (F1 → *Graphics*, or `internal_follows_window`): the game kept converting touches with the size it started
+  with. The highlight also follows the buttons' real box more closely and no longer stops on the invisible touch
+  sticks when the scene's store is open ([#19](https://github.com/ChrisDutary/Zombiewood/issues/19)).
+- The touch sticks could show when a scene started with the gamepad or keyboard: they are now hidden on every frame
+  for 3 s after entering, pausing or resuming a scene (not reproduced here;
+  [#19](https://github.com/ChrisDutary/Zombiewood/issues/19)).
+- Claiming the royalties needed several `A` presses: the press now looks for the button again near its last place
+  when it has moved since the scan, as the animated *Collect* button does (not reproduced here: the test save shows no
+  royalties; [#19](https://github.com/ChrisDutary/Zombiewood/issues/19)). In the shop that search
+  sees through the list's drag layer, so `BUY` and `UPGRADE` on the bottom shelf are pressed at their center.
+- `B` in the scene's store sometimes needed two presses: it now presses the store's own close arrow.
+
 ## [0.4.1] — 2026-12-23
 
 ### Added

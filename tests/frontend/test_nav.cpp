@@ -1,5 +1,6 @@
 // Tests de la navegacion espacial de los menus con mando (issue #11, src/frontend/nav_logic.h). Sin datos del juego:
 // cajas con la disposicion del menu principal, la tienda y Ajustes medidas con "navdump" (pixeles de 1280x720).
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 
@@ -135,6 +136,61 @@ int main() {
   CHECK(su.y0 == 460 && su.y1 == 260 && su.x0 == 640);
   const auto sl = zw::nav::SwipeFor(Dir::Left, 640, 360, 200);
   CHECK(sl.x0 == 540 && sl.x1 == 740);
+
+  // Issue #19: contorno de la mascara de toque de un boton.
+  {
+    auto mask = [](int cols, int rows, auto in) {
+      std::vector<unsigned char> m(static_cast<std::size_t>(cols * rows));
+      for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c) m[static_cast<std::size_t>(r * cols + c)] = in(c, r) ? 1 : 0;
+      return m;
+    };
+    auto bounds = [](const std::vector<zw::nav::Pt>& l, float& x0, float& y0, float& x1, float& y1) {
+      x0 = y0 = 1e9f;
+      x1 = y1 = -1e9f;
+      for (const auto& p : l) {
+        x0 = std::min(x0, p.x), y0 = std::min(y0, p.y), x1 = std::max(x1, p.x), y1 = std::max(y1, p.y);
+      }
+    };
+    // Cuadrado de 6x6 muestras (paso 10, desde 100,200): un contorno, a medio paso fuera de las muestras de los bordes.
+    const auto sq = zw::nav::MaskContours(mask(10, 10, [](int c, int r) { return c >= 2 && c < 8 && r >= 2 && r < 8; }),
+                                          10, 10, 100, 200, 10);
+    CHECK(sq.size() == 1);
+    float x0, y0, x1, y1;
+    if (!sq.empty()) {
+      bounds(sq[0], x0, y0, x1, y1);
+      CHECK(x0 > 112 && x0 < 118 && x1 > 172 && x1 < 178);  // muestras 120..170 -> borde ~115..175
+      CHECK(y0 > 212 && y0 < 218 && y1 > 272 && y1 < 278);
+    }
+    // Anillo (boton con el texto que no toca): el hueco se rellena, un solo contorno.
+    const auto ring = zw::nav::MaskContours(
+        mask(12, 12, [](int c, int r) { return c >= 1 && c < 11 && r >= 1 && r < 11 && !(c >= 4 && c < 8 && r >= 4 && r < 8); }),
+        12, 12, 0, 0, 4);
+    CHECK(ring.size() == 1);
+    // Una isla de una muestra junto a un boton grande se descarta; dos botones parecidos dan dos contornos.
+    CHECK(zw::nav::MaskContours(mask(20, 10, [](int c, int r) { return (c < 8 && r < 8) || (c == 15 && r == 5); }), 20, 10, 0, 0, 1)
+              .size() == 1);
+    CHECK(zw::nav::MaskContours(mask(20, 10, [](int c, int r) { return (c < 8 && r < 8) || (c >= 11 && c < 19 && r < 8); }), 20,
+                                10, 0, 0, 1)
+              .size() == 2);
+    CHECK(zw::nav::MaskContours(mask(4, 4, [](int, int) { return false; }), 4, 4, 0, 0, 1).empty());
+    // Envolvente: una "U" (escena con el boton de desbloquear encima) da un solo borde sin el entrante.
+    const auto u = zw::nav::MaskContours(
+        mask(10, 10, [](int c, int r) { return c >= 1 && c < 9 && r >= 1 && r < 9 && !(c >= 3 && c < 7 && r >= 5); }), 10, 10, 0, 0, 10);
+    const auto hull = zw::nav::HullOutline(u);
+    CHECK(!hull.empty());
+    if (!hull.empty()) {
+      bounds(hull, x0, y0, x1, y1);
+      CHECK(x0 > 2 && x0 < 8 && x1 > 82 && x1 < 88 && y1 > 75);
+      float dmin = 1e9f;  // el centro del entrante (50, 75) queda dentro: ningun punto del borde cerca
+      for (const auto& p : hull) dmin = std::min(dmin, std::hypot(p.x - 50, p.y - 75));
+      CHECK(dmin > 8);
+    }
+    CHECK(zw::nav::HullOutline({}).empty());
+    // Mascara que llega al borde (boton cortado por la pantalla): sigue cerrado.
+    const auto edge = zw::nav::MaskContours(mask(5, 5, [](int, int) { return true; }), 5, 5, 0, 0, 2);
+    CHECK(edge.size() == 1 && edge[0].size() >= 8);
+  }
 
   std::printf("frontend_nav: %d ok, %d fallos\n", g_ok, g_fail);
   return g_fail ? 1 : 0;

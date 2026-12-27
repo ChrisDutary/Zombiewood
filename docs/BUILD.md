@@ -173,15 +173,18 @@ touches on the HUD, `src/frontend/input.cpp`):
 | Tap (menus, buttons) | left click (pointer 0); touch screens: multitouch | — |
 | Move | `W A S D` (left virtual stick) | left stick |
 | Aim and shoot | arrow keys, or hold right click (shoots toward the cursor) | right stick |
-| Medkit / weapon / pause / accept (`>>`) | `E` · `Q` · `P` · `Space` | `Y` · `RB`/`X` · `Start` · `A` |
-| Back (BACK) / MENU | `Esc` · `Tab` | `Back`/`B` · `Guide` |
+| Medkit / weapon / pause / accept (`>>`) | `E` · `Q` · `P` · `Space` | `Y` · `LB` · `Start` · `A` |
+| Reload (scene only, `CPlayer::Reload`; its hint sits under the ammo counter) | `R` | `RB` |
+| Power-ups (scene only): top left · bottom left · right | `1` · `2` · `3` | `X` · `B` · `A` |
+| Scene store (scene only, `menu_Hud.shop.shopBtn`) | — | `Back` |
+| Back (BACK) / MENU | `Esc` · `Tab` | `Back`/`B` (not while playing) · `Guide` |
 | Port menu / PNG screenshot / fullscreen | `F1` · `F12` · `F11` or `Alt+Enter` | — |
 | Game menus (outside a scene and in its pause menu): choose / press / section | — | D-pad or left stick · `A` · `LB`/`RB` |
 
 **Menu navigation with the gamepad** (`menu_nav`, F1 → *Controls*, on by default; issue #11). In every screen that is not
 gameplay (outside a scene, and with a scene loaded: its pause menu, the revive pop-up, the results screen and what
-follows it; the loading screen excluded), the D-pad and the left stick (the *move* stick) move a pulsing yellow and
-orange highlight between the game's buttons, `A` (Cross) presses the highlighted one and `B` (Circle) goes back. The
+follows it; the loading screen excluded), the D-pad and the left stick (the *move* stick) move the focus between the
+game's buttons (shown with the button's own selected state, see *Selected button* below), `A` (Cross) presses the highlighted one and `B` (Circle) goes back. The
 highlight and a small legend appear only while the gamepad was the last device used: the first press only shows it.
 Inside a scene nothing changes. The right stick does nothing in the menus. Gameplay is told apart from menus by the
 game's current state (`Application`'s state list: `GSLevel` while playing) and the Flash input mode (`RenderFX+0xe4`: 0
@@ -199,6 +202,55 @@ the selected one is in a different animation frame.
 The `menu_nav` group of `"input"` holds the bindings (`confirm`, `up`, `down`, `left`, `right`, `tab_prev`,
 `tab_next`); while navigating, the buttons and keys bound there do not press their HUD button. A `menu_nav` list saved
 without some of these actions (by an earlier test build) gets the missing ones with their default binding.
+
+**Scene buttons** (issue #19). A `buttons` entry with `"when": "scene"` (power-ups, store, reload) only acts while
+playing (`GSLevel`, not paused, Flash input mode 0); its gamepad buttons do not send their Android key then (`B` and
+`Back` are BACK in the menus and power-up/store in a scene). An entry with `"action": "reload"` and no `x`/`y` calls the
+game's `CPlayer::Reload` instead of touching the screen. `aceptar` (while playing), the power-ups and the store only
+touch their place when the game's Flash engine has a button there that is not a touch stick (`pad_nav::HitTest`):
+`A` used to touch the aim stick, so the character shot downwards. With the scene's store open, `B` presses its close
+arrow (`shopBtn`). A `buttons` list saved by an earlier version gets the
+new entries; keys or buttons the user already gave to something else (where the default does not have them) are left
+out of the added entries. `arma` loses `R` and `X` only if it still has exactly the old default (`Q`,`R` /
+`rightshoulder`,`x`), to `Q` / `leftshoulder`; a map saved by the first issue #19 test build (`arma` = `rightshoulder`,
+`recargar` = `leftshoulder`) is swapped to `arma` = `leftshoulder`, `recargar` = `rightshoulder`. An action entry may have
+`x`/`y`: they only place its on-screen hint. A press is claimed by the first button it activates, so `A` on a dialog presses `aceptar` and not
+also the right power-up.
+
+**Selected button** (issue #19). The game's button clips in `zombies.swf` have the frame labels `init`, `focus_in`,
+`focus_out`, `pressed`, `released`, `disabled` and `activated`; `focus_in` looks like `pressed`, but it is not
+the same effect everywhere: CONTINUE or MULTIPLAYER get darker and shrink a little, START, the scene cards and the
+`+` buttons are blended with white (they look disabled) and the pause menu's buttons with yellow. The Android game
+never uses the focus ones.
+
+`pad_nav::FocusIn` looks for `focus_in` on the focused Character or up to two of its parents
+(`CharacterHandle::getFrameIdFromLabel`) and plays it (`CharacterHandle::gotoAndPlay`); leaving the button plays
+`focus_out`. `FocusKeep` plays `focus_in` again when the game left the clip stopped in `init`, `focus_out` or at the
+end of `released` (after pressing it, or coming back to the screen), and hands the
+button over to the darkening below if the game moves it to `disabled`/`activated`. `focus_in` is kept only if it darkens (`Darkens` reads its children's color transforms).
+Every other sprite gets a 0.69 darkening through `CharacterHandle::setCxForm`: no label (the EQUIP buttons of the
+scene's store), a lightening one, or a clip already in `disabled`/`activated` (the game leaves the pause menu's buttons
+in `activated`). Scene cards are nearly black, so the whole card darkens, at 0.5. The original color is
+restored when the focus leaves it, if the game did not change it meanwhile. Only the port legend is drawn on top. If neither works (not a sprite), the port draws a dark translucent shape over the button,
+measured as below.
+
+**Fallback shape.** For that last case the port measures the focused button's shape: first
+`pad_nav::ShapeScanner` samples a fine grid over its box (about 1600 points, 400 per frame): the geometry of the
+button's own drawings (`SpriteInstance::hitTest` with `shapeFlag`), or its touch area. Then the port measures what the
+button really draws: it reads that region of this frame, hides the button (`Character+0x9f`) only during the next
+`GL2JNILib.step`, reads the region again, shows it and does not present that frame (the window repeats the previous
+one). Pixels that changed, inside the sampled shape, are the button; if they are under 5 % of it (the `SubMenus` icons
+are invisible touch zones over art drawn elsewhere, or only something animated changed) the sampled shape is used. The
+outline is the convex hull of that mask (marching squares, holes filled, small islands dropped, rounded corners;
+`nav::MaskContours`/`HullOutline`). A new button is highlighted after about 6 frames; the measure is redone when the
+focus or its box changes, and skipped while a gamepad tap is in progress. Lists and sliders keep the box.
+No yellow line or glow is drawn any more.
+
+**Internal resolution changed at run time.** `GL2JNILib.resize` does not update the Flash root viewport (the game
+sets it in `CFlashFX::Update` every frame from its glitch device, which keeps the starting size), so touches and the
+gamepad highlight used the old size after changing the resolution in F1 → Graphics or with
+`internal_follows_window`. The port now sets `RenderFX::setViewport(0, 0, w, h)` every frame when it differs
+(`pad_nav::SyncViewport`; logged once per size).
 
 The `"input"` object (merged over the defaults; `x`,`y` normalized 0–1, `radius` as a fraction of the height; keys =
 `SDL_GetScancodeFromName` names, gamepad = `SDL_GameController` names):

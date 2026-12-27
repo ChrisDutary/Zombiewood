@@ -622,6 +622,27 @@ zw::jni::JavaVM());`. (Done in T8, see below.)
   frame: a press is down, then up three frames later; a list scroll is a 10-frame swipe; a slider step is a short drag
   from its handle. `Menu::SetNavHighlight` draws the highlight and legend (an empty legend text joins a button to the
   next one); `Menu::Active()` counts it. Pure logic is in `frontend/nav_logic.h` (tested by `frontend_nav`).
+- **Added (issue #19, compatible)**: `Mapper::SetPlaying(bool)` / `playing()`, `SetButtonGate(ButtonGate)` (called with
+  the button's name and normalized place before it touches; `false` = no touch) and `SetActionHandler(ActionFn)`.
+  `buttons` entries accept `"action"` (no `x`/`y`: the handler is called instead of a touch) and `"when": "scene"` (only
+  while `SetPlaying(true)`; their gamepad buttons stop sending Android keys meanwhile). An input claimed by a button is
+  not used by a later one until it is released. `Mapper::Effective` adds to a saved `buttons` list the default entries
+  it lacks (without keys/buttons the user already uses elsewhere) and moves `arma` from the old exact default to the
+  new one. Without a gate, handler or `SetPlaying`, the Mapper behaves as before, except for the new defaults. The game
+  loop calls `SetPlaying` while in `GSLevel`, not paused and with Flash input mode 0; its gate uses
+  `pad_nav::HitTest` (optional `through_drag`: sees through `dragHandler` layers)/`PathOf` (added) and rejects `stick_bg`/`myTrigger`/`myJoystick`; the `reload` action calls
+  `CPlayer::Reload([CLevel+0x2ac])` on the GL thread between frames. `pad_nav::Viewport` and `SyncViewport(w, h)`
+  (added) read and fix the Flash root viewport after a run-time resolution change. The scanner now uses the
+  Character's `getBound` box when it matches the grid box (IoU ≥ 0.75) and skips `stick_bg`; `NavTap` looks for the
+  target again around its point if it moved since the scan. Tested by `frontend_input` (migration).
+  `pad_nav::AlphaOf` and `ButtonHint::PsCreate` (added): button hints hide when nothing is under them.
+  Selected button: `pad_nav::Focus`, `FocusIn`/`FocusOut`/`FocusKeep` (added) play the button's own `focus_in`/
+  `focus_out` labels, or darken a sprite whose `focus_in` does not darken it through `CharacterHandle::setCxForm`, on the GL thread between
+  frames; `NavHighlight::box` (added, default `true`) is `false` then and only the legend is drawn.
+  Fallback shape: `NavHighlight::outline` (added; window coordinates, filled dark instead of the box when present),
+  `pad_nav::ShapeScanner`, `HideCharacter`/`ShowCharacter` (added) and `nav::MaskContours`/`HullOutline` (added,
+  tested by `frontend_nav`). The game loop hides the focused button (`Character+0x9f`) only during one
+  `GL2JNILib.step` when its outline is measured, restores it right after, and skips presenting that frame.
 - Measured (win-release, RTX 3060 Laptop, 1280×720): 60 fps with vsync (step 2–9 ms); unlimited ≈ 490–520 fps in menus and
   130–210 fps in matches. The game uses real time: it does not depend on a fixed 30/60.
 

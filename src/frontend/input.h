@@ -21,6 +21,8 @@ namespace zw::input {
 // action: 1 = down, 2 = move, 0 = up (convencion de Game.nativeOnTouch). x, y en pixeles internos.
 using TouchFn = std::function<void(int action, int x, int y, int id)>;
 using KeyFn = std::function<void(int android_keycode)>;  // se entrega en key-up
+using ButtonGate = std::function<bool(const std::string& name, float x, float y)>;  // x, y normalizados (o -1)
+using ActionFn = std::function<void(const std::string& action)>;
 
 inline constexpr int kMousePointer = 0, kMovePointer = 1, kAimPointer = 2, kFirstButtonPointer = 3;
 
@@ -68,6 +70,14 @@ class Mapper {
   // y teclas del grupo "menu_nav" (aceptar, arriba, abajo, izquierda, derecha, seccion anterior/siguiente) y el stick
   // de mover dejan de tocar el HUD y se convierten en ordenes; el resto (B = Atras, Start...) sigue igual. Update() las
   // acumula; TakeNav() las recoge una vez por frame.
+  // Issue #19. Jugando (lo decide el bucle del juego) se activan los botones "when": "scene". La puerta decide en
+  // cada pulsacion si un boton puede tocar su sitio (no, si debajo solo esta el stick de apuntar: "aceptar" sin ">>"
+  // disparaba hacia abajo); el manejador recibe las acciones sin sitio en pantalla ("reload").
+  void SetPlaying(bool on) { playing_ = on; }
+  bool playing() const { return playing_; }
+  void SetButtonGate(ButtonGate g) { gate_ = std::move(g); }
+  void SetActionHandler(ActionFn f) { action_ = std::move(f); }
+
   enum class NavCmd { Up, Down, Left, Right, Confirm, TabPrev, TabNext };
   void SetNavMode(bool on);
   bool nav_mode() const { return nav_mode_; }
@@ -92,6 +102,8 @@ class Mapper {
   };
   struct Button {
     std::string name;
+    std::string action;      // issue #19: "reload" = no toca la pantalla, llama al manejador de acciones
+    bool scene_only = false;  // "when": "scene": solo jugando (poderes, tienda, recargar)
     float x = 0, y = 0;
     Binding bind;
     int pointer = 0;
@@ -111,8 +123,9 @@ class Mapper {
   static Binding ParseBinding(const nlohmann::json& j);
   static void ParseStick(const nlohmann::json& j, Stick& s);
   // `masked` = en modo navegacion, ignorar las teclas/botones reservados para navegar.
-  bool Pressed(const Binding& b, bool masked = false) const;
-  bool Hit(const Binding& b, bool masked = false) const;  // pulsado en algun momento desde el ultimo Update
+  // `scene_masked` = jugando, ignorar los botones del mando de los botones de escena (para las teclas Android).
+  bool Pressed(const Binding& b, bool masked = false, bool scene_masked = false) const;
+  bool Hit(const Binding& b, bool masked = false, bool scene_masked = false) const;  // pulsado desde el ultimo Update
   bool KeyDown(int sc) const { return sc >= 0 && sc < 512 && keys_[sc]; }
   void UpdateStick(Stick& s, float vx, float vy, const TouchFn& touch);
 
@@ -132,6 +145,10 @@ class Mapper {
   float player_x_ = 0.5f, player_y_ = 0.5f;
   Stick move_, aim_;
   std::vector<Button> buttons_;
+  bool scene_pad_mask_[32] = {}, claimed_pad_[32] = {}, claimed_key_[512] = {};
+  bool playing_ = false;
+  ButtonGate gate_;
+  ActionFn action_;
   std::vector<AndroidKey> android_keys_;
   // navegacion de menus (issue #11)
   std::vector<NavAction> nav_;

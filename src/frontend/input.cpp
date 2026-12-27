@@ -24,9 +24,14 @@ nlohmann::json Mapper::DefaultConfig() {
                     "keys": { "up": "Up", "down": "Down", "left": "Left", "right": "Right" }, "pad_stick": "right" },
     "buttons": [
       { "name": "botiquin", "x": 0.934, "y": 0.542, "keys": ["E", "F"],     "pad": ["y"] },
-      { "name": "arma",     "x": 0.900, "y": 0.100, "keys": ["Q", "R"],     "pad": ["rightshoulder", "x"] },
+      { "name": "arma",     "x": 0.900, "y": 0.100, "keys": ["Q"],          "pad": ["leftshoulder"] },
       { "name": "pausa",    "x": 0.048, "y": 0.058, "keys": ["P", "Return"], "pad": ["start"] },
-      { "name": "aceptar",  "x": 0.855, "y": 0.930, "keys": ["Space"],      "pad": ["a"] }
+      { "name": "aceptar",  "x": 0.855, "y": 0.930, "keys": ["Space"],      "pad": ["a"] },
+      { "name": "poder izquierda arriba", "x": 0.066, "y": 0.317, "keys": ["1"], "pad": ["x"], "when": "scene" },
+      { "name": "poder izquierda abajo",  "x": 0.066, "y": 0.517, "keys": ["2"], "pad": ["b"], "when": "scene" },
+      { "name": "poder derecha",          "x": 0.928, "y": 0.333, "keys": ["3"], "pad": ["a"], "when": "scene" },
+      { "name": "tienda",                 "x": 0.525, "y": 0.967, "keys": [],    "pad": ["back"], "when": "scene" },
+      { "name": "recargar", "action": "reload", "x": 0.950, "y": 0.160, "keys": ["R"], "pad": ["rightshoulder"], "when": "scene" }
     ],
     "android_keys": [
       { "code": 4,  "keys": ["Escape", "Backspace"], "pad": ["back", "b"] },
@@ -117,6 +122,71 @@ nlohmann::json Mapper::Effective(const nlohmann::json& user) {
       });
       if (!has) cfg["menu_nav"].push_back(d);
     }
+  // Issue #19: lo mismo con los botones nuevos (poderes, tienda, recargar) en un "buttons" guardado antes. "arma"
+  // tenia R y X por defecto (ahora son recargar y un poder): si sigue exactamente como el defecto viejo, se pasa al
+  // nuevo. A un boton anadido se le quitan las teclas/botones que el usuario ya uso en otra cosa.
+  const nlohmann::json defaults = DefaultConfig();
+  if (cfg["buttons"].is_array() && cfg["buttons"] != defaults["buttons"]) {
+    auto& arr = cfg["buttons"];
+    for (auto& j : arr)
+      if (j.is_object() && j.value("name", std::string()) == "arma" &&
+          j.value("keys", nlohmann::json::array()) == nlohmann::json::array({"Q", "R"}) &&
+          j.value("pad", nlohmann::json::array()) == nlohmann::json::array({"rightshoulder", "x"})) {
+        j["keys"] = nlohmann::json::array({"Q"});
+        j["pad"] = nlohmann::json::array({"leftshoulder"});
+      }
+    // La primera build de prueba del issue #19 tenia arma = RB y recargar = LB (sin sitio para la ayuda); el dueno
+    // pidio recargar en R1: si siguen exactamente asi, se cambian.
+    {
+      nlohmann::json* arma = nullptr;
+      nlohmann::json* rec = nullptr;
+      for (auto& j : arr)
+        if (j.is_object() && j.value("name", std::string()) == "arma") arma = &j;
+        else if (j.is_object() && j.value("name", std::string()) == "recargar") rec = &j;
+      if (arma && rec && (*arma).value("pad", nlohmann::json::array()) == nlohmann::json::array({"rightshoulder"}) &&
+          (*rec).value("pad", nlohmann::json::array()) == nlohmann::json::array({"leftshoulder"})) {
+        (*arma)["pad"] = nlohmann::json::array({"leftshoulder"});
+        (*rec)["pad"] = nlohmann::json::array({"rightshoulder"});
+      }
+      if (rec && !rec->contains("x") && !rec->contains("y"))  // la ayuda en pantalla, junto a la municion
+        for (const auto& d : defaults["buttons"])
+          if (d.value("name", std::string()) == "recargar") {
+            (*rec)["x"] = d["x"];
+            (*rec)["y"] = d["y"];
+          }
+    }
+    // Usa el usuario esta tecla/boton en algo donde el defecto no la tiene?
+    auto taken = [&](const char* field, const nlohmann::json& v) {
+      for (const char* grp : {"buttons", "android_keys", "menu_nav"}) {
+        if (!cfg[grp].is_array()) continue;
+        for (const auto& u : cfg[grp]) {
+          if (!u.is_object() || !u.contains(field) || !u[field].is_array()) continue;
+          if (std::find(u[field].begin(), u[field].end(), v) == u[field].end()) continue;
+          const nlohmann::json* def = nullptr;  // la misma entrada en los defectos (por nombre o codigo)
+          for (const auto& d : defaults[grp])
+            if ((u.contains("name") && d.value("name", std::string()) == u.value("name", std::string())) ||
+                (u.contains("code") && d.contains("code") && d["code"] == u["code"]))
+              def = &d;
+          if (!def || !def->contains(field) || std::find((*def)[field].begin(), (*def)[field].end(), v) == (*def)[field].end())
+            return true;
+        }
+      }
+      return false;
+    };
+    for (const auto& d : defaults["buttons"]) {
+      const std::string name = d.value("name", std::string());
+      if (std::any_of(arr.begin(), arr.end(), [&](const nlohmann::json& j) { return j.is_object() && j.value("name", std::string()) == name; }))
+        continue;
+      nlohmann::json add = d;
+      for (const char* field : {"keys", "pad"}) {
+        nlohmann::json kept = nlohmann::json::array();
+        for (const auto& v : d[field])
+          if (!taken(field, v)) kept.push_back(v);
+        add[field] = kept;
+      }
+      arr.push_back(add);
+    }
+  }
   return cfg;
 }
 
@@ -138,16 +208,24 @@ void Mapper::Configure(const nlohmann::json& user) {
   if (cfg.contains("move_stick")) ParseStick(cfg["move_stick"], move_);
   if (cfg.contains("aim_stick")) ParseStick(cfg["aim_stick"], aim_);
   buttons_.clear();
+  std::fill(std::begin(scene_pad_mask_), std::end(scene_pad_mask_), false);
+  std::fill(std::begin(claimed_pad_), std::end(claimed_pad_), false);
+  std::fill(std::begin(claimed_key_), std::end(claimed_key_), false);
   if (cfg.contains("buttons") && cfg["buttons"].is_array()) {
     int ptr = kFirstButtonPointer;
     for (const auto& j : cfg["buttons"]) {
       if (!j.is_object()) continue;
       Button b;
       b.name = Str(j, "name", "boton");
-      b.x = Num(j, "x", 0.5f);
-      b.y = Num(j, "y", 0.5f);
+      b.action = Str(j, "action", "");
+      b.x = Num(j, "x", b.action.empty() ? 0.5f : -1.f);
+      b.y = Num(j, "y", b.action.empty() ? 0.5f : -1.f);
+      b.scene_only = Str(j, "when", "") == "scene";
       b.bind = ParseBinding(j);
       b.pointer = ptr++;
+      if (b.scene_only)
+        for (int p : b.bind.pad_buttons)
+          if (p >= 0 && p < 32) scene_pad_mask_[p] = true;
       buttons_.push_back(std::move(b));
     }
   }
@@ -209,9 +287,11 @@ void Mapper::PadAxis(int a, float v) {
 
 std::vector<Mapper::HintSource> Mapper::HintSources() const {
   std::vector<HintSource> out;
-  for (const auto& b : buttons_)
+  for (const auto& b : buttons_) {
+    if (b.x < 0) continue;  // sin sitio en pantalla (una accion sin x/y)
     out.push_back({b.name, b.x, b.y, b.bind.keys.empty() ? -1 : b.bind.keys.front(),
                    b.bind.pad_buttons.empty() ? -1 : b.bind.pad_buttons.front()});
+  }
   return out;
 }
 
@@ -238,21 +318,23 @@ void Mapper::MouseMove(int x, int y) {
   }
 }
 
-bool Mapper::Pressed(const Binding& b, bool masked) const {
+bool Mapper::Pressed(const Binding& b, bool masked, bool scene_masked) const {
   for (int k : b.keys)
     if (KeyDown(k) && !(masked && nav_key_mask_[k])) return true;
   for (int p : b.pad_buttons)
-    if (p >= 0 && p < 32 && pad_buttons_[p] && !(masked && nav_pad_mask_[p])) return true;
+    if (p >= 0 && p < 32 && pad_buttons_[p] && !(masked && nav_pad_mask_[p]) && !(scene_masked && scene_pad_mask_[p]))
+      return true;
   for (int a : b.pad_triggers)
     if (a >= 0 && a < 8 && pad_axes_[a] > trigger_threshold_) return true;
   return false;
 }
 
-bool Mapper::Hit(const Binding& b, bool masked) const {
+bool Mapper::Hit(const Binding& b, bool masked, bool scene_masked) const {
   for (int k : b.keys)
     if (k >= 0 && k < 512 && key_hit_[k] && !(masked && nav_key_mask_[k])) return true;
   for (int p : b.pad_buttons)
-    if (p >= 0 && p < 32 && pad_hit_[p] && !(masked && nav_pad_mask_[p])) return true;
+    if (p >= 0 && p < 32 && pad_hit_[p] && !(masked && nav_pad_mask_[p]) && !(scene_masked && scene_pad_mask_[p]))
+      return true;
   return false;
 }
 
@@ -387,17 +469,42 @@ void Mapper::Update(const TouchFn& touch, const KeyFn& key) {
   UpdateStick(aim_, vx, vy, touch);
 
   if (nav_mode_) UpdateNav();
+  // Teclas/botones "reclamados" por un boton activo: otro boton con la misma asignacion no se pulsa a la vez (A:
+  // "aceptar" si hay un ">>" debajo, si no "poder derecha"). Se liberan al soltarlos.
+  for (int p = 0; p < 32; ++p)
+    if (!pad_buttons_[p] && !pad_hit_[p]) claimed_pad_[p] = false;
+  for (int k = 0; k < 512; ++k)
+    if (!keys_[k] && !key_hit_[k]) claimed_key_[k] = false;
+  auto claimed = [&](const Binding& bd) {
+    for (int k : bd.keys)
+      if (k >= 0 && k < 512 && claimed_key_[k] && (keys_[k] || key_hit_[k])) return true;
+    for (int p : bd.pad_buttons)
+      if (p >= 0 && p < 32 && claimed_pad_[p] && (pad_buttons_[p] || pad_hit_[p])) return true;
+    return false;
+  };
   for (auto& b : buttons_) {
     // Un toque rapido (pulsar y soltar entre dos frames) cuenta como pulsado durante un frame.
-    const bool down = Pressed(b.bind, nav_mode_) || (!b.active && Hit(b.bind, nav_mode_));
+    bool down = (!b.scene_only || playing_) && (Pressed(b.bind, nav_mode_) || (!b.active && Hit(b.bind, nav_mode_)));
+    if (down && !b.active && (claimed(b.bind) || (gate_ && !gate_(b.name, b.x, b.y)))) down = false;
     if (down == b.active) continue;
     b.active = down;
+    if (down) {
+      for (int k : b.bind.keys)
+        if (k >= 0 && k < 512 && (keys_[k] || key_hit_[k])) claimed_key_[k] = true;
+      for (int p : b.bind.pad_buttons)
+        if (p >= 0 && p < 32 && (pad_buttons_[p] || pad_hit_[p])) claimed_pad_[p] = true;
+    }
+    if (!b.action.empty()) {
+      if (down && action_) action_(b.action);
+      continue;
+    }
     touch(down ? 1 : 0, static_cast<int>(b.x * w_), static_cast<int>(b.y * h_), b.pointer);
   }
   for (auto& k : android_keys_) {
-    const bool held = Pressed(k.bind, nav_mode_);
+    // Jugando, los botones del mando de los botones de escena (B, Back) son de esos botones, no de la tecla Atras.
+    const bool held = Pressed(k.bind, nav_mode_, playing_);
     // El juego actua en key-up: enviar si se solto desde el ultimo frame, o si hubo un toque completo dentro de el.
-    if ((k.was_down && !held) || (!k.was_down && !held && Hit(k.bind, nav_mode_))) key(k.code);
+    if ((k.was_down && !held) || (!k.was_down && !held && Hit(k.bind, nav_mode_, playing_))) key(k.code);
     k.was_down = held;
   }
   std::fill(std::begin(key_hit_), std::end(key_hit_), false);

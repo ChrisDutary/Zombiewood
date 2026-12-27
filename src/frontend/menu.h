@@ -26,7 +26,7 @@ struct MenuStats {
 
 // Ayuda de boton en pantalla (v0.3.0): posicion en pixeles de la ventana y que dibujar.
 struct ButtonHint {
-  enum Glyph { Key, PsCross, PsCircle, PsSquare, PsTriangle, PadText } glyph = Key;
+  enum Glyph { Key, PsCross, PsCircle, PsSquare, PsTriangle, PsCreate, PadText } glyph = Key;
   float x = 0, y = 0;  // centro de la insignia
   std::string text;    // tecla ("E", "Space") o boton ("RB", "A", "R1")
 };
@@ -35,6 +35,9 @@ struct ButtonHint {
 struct NavHighlight {
   bool visible = false;
   float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  // Issue #19: contorno del boton (en la ventana); si esta, se dibuja en vez del rectangulo.
+  std::vector<std::vector<std::pair<float, float>>> outline;
+  bool box = true;  // issue #19: false = el juego ya muestra la seleccion (focus_in); solo la leyenda
   std::vector<std::pair<ButtonHint, std::string>> legend;  // insignia + texto ya traducido ("Aceptar", "Atras")
 };
 

@@ -146,8 +146,11 @@ El juego solo entiende toques y las teclas BACK/MENU de Android; el port traduce
 | Tocar (menús, botones) | clic izquierdo | — |
 | Mover | `W A S D` | stick izquierdo |
 | Apuntar y disparar | flechas, o mantener clic derecho | stick derecho |
-| Botiquín / arma / pausa / aceptar | `E` · `Q` · `P` · `Espacio` | `Y` · `RB`/`X` · `Start` · `A` |
-| Atrás / menú del juego | `Esc` · `Tab` | `Back`/`B` · `Guide` |
+| Botiquín / arma / pausa / aceptar | `E` · `Q` · `P` · `Espacio` | `Y` · `LB` (`L1`) · `Start` · `A` |
+| Recargar (en una escena) | `R` | `RB` (`R1`) |
+| Poderes en una escena: arriba a la izquierda · abajo a la izquierda · derecha | `1` · `2` · `3` | `X` · `B` · `A` |
+| Tienda en una escena (abajo en el centro) | — | `Back` (`Select`, `Create` en PlayStation) |
+| Atrás / menú del juego | `Esc` · `Tab` | `Back`/`B` (en los menús) · `Guide` |
 | Menú del port · captura · pantalla completa | `F1` · `F12` · `F11` / `Alt+Enter` | — |
 | Menús del juego: elegir · pulsar | — | cruceta o stick izquierdo · `A` |
 
@@ -160,14 +163,25 @@ botones de PlayStation. Usa **Asistente: mapear con el mando** para asignar cada
 (pueden quedarse con el control exclusivo de los mandos de PlayStation) o pon *Driver de mandos* en *Compatibilidad* y reinicia.
 
 **Navegar los menús con el mando (desde la 0.4.1):** en todos los menús del juego (también la pausa, revivir, los
-resultados al terminar una escena y las ofertas que vienen después), la cruceta o el stick izquierdo mueven un resaltado
-amarillo que late entre los botones del juego, `A` (Cruz) pulsa el botón resaltado y `B` (Círculo) vuelve atrás. Las
-listas largas (páginas de la tienda, películas) avanzan al llegar a su borde, izquierda y derecha mueven los controles
+resultados al terminar una escena y las ofertas que vienen después), la cruceta o el stick izquierdo mueven la selección
+entre los botones del juego (el elegido se oscurece), `A` (Cruz) pulsa el botón resaltado y `B` (Círculo) vuelve atrás.
+Las listas largas (páginas de la tienda, películas) avanzan al llegar a su borde, izquierda y derecha mueven los controles
 de volumen, y `L1`/`R1` (`LB`/`RB`) cambian las secciones de la tienda y las páginas de Ajustes. El resaltado y una
 pequeña leyenda solo aparecen mientras usas el mando (la primera pulsación los muestra); con el ratón o el teclado no
 cambia nada, y dentro de una escena los controles son los mismos de antes. El primer botón resaltado nunca es uno de
 comprar, desbloquear, confirmar o salir si hay otros. Se desactiva, o se remapean sus botones (las filas *Menús*), en
-**F1 → Controles**; clave `menu_nav`.
+**F1 → Controles**; clave `menu_nav`. El botón elegido se oscurece, como al pulsarlo; el port no
+dibuja ninguna caja ni línea alrededor.
+
+**Jugar una escena con el mando (issue #19):** `X`, `B` y `A` usan los iconos de poderes (arriba a la izquierda, abajo a
+la izquierda, derecha), `Back` (Create en un DualSense, Share en un DualShock 4: el pequeño a la izquierda del
+panel táctil) abre la tienda de la escena y `RB`/`R1` recarga el arma (`R` en el teclado, que ya
+no cambia de arma: eso es `Q`/`LB`/`L1`). Solo actúan mientras juegas; en los menús y en la pausa `A` y `B` siguen pulsando y
+volviendo atrás, y `Start` pausa. Un botón cuyo icono no está en pantalla no hace nada ni
+muestra su ayuda (las primeras escenas no tienen tienda, y la del arma solo sale si llevas más de una), y `A` ya no toca el stick de
+apuntar (el personaje disparaba hacia abajo). Un poder que cuesta dólares se compra igual que con un toque. Un
+`zombiewood.json` anterior recibe las filas nuevas solo; si ya habías dado una de sus teclas o botones a otra cosa, esa
+fila queda vacía para respetar tu elección.
 
 
 ## Configuración

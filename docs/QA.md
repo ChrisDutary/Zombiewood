@@ -617,3 +617,118 @@ NOT TESTED: the left
 stick (only the D-pad was injected; the stick shares the same path, `StickDir` is covered by ctest), Xbox glyphs,
 keyboard bindings for `menu_nav`, a vertical scrolling list (none found in the game's menus; handled by the same code),
 Linux and macOS at run time, resolutions other than 1280×720.
+
+## Unreleased — scene buttons, reload, highlight (issue #19, 2026-12-24)
+
+Windows 11 Home (same PC), build tree of `fix/issue19-gamepad` (`win-release`), scratch `ZOMBIEWOOD_HOME` with the
+data and a **copy** of the test save. Gamepad input was **simulated** (`--control` `pad`/`axis` lines into
+`Mapper::PadButton`/`PadAxis`; keyboard through `sdlkey` into `Mapper::Key`); a DualSense was connected and detected,
+but nobody pressed it. Evidence: `shot`/`wshot`/`navdump` captures and the log in the scratch folder, outside the
+repository. Only points 1, 2, 5, 6, 9 and 10 of the issue were worked on.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `ctest` Windows | ✅ 10/10 | new `frontend_input` (16 checks: defaults, old map migrated, user's `arma` kept and its keys not reused, no duplicates) |
+| `ctest` Linux, WSL2 Ubuntu 24.04 | ✅ 10/10 | fresh build dir; one warning, in `installer.cpp:484` (`-Wrange-loop-construct`), not part of this change; the game was **not run** on Linux |
+| `A` in a scene (point 5) | ✅ | with the intro dialog: log `boton aceptar: pulsa (menu_IntrosMenu.Skip)`; in gameplay: `boton aceptar: nada debajo (menu_Hud.myTrigger.stick_bg)`, no shot downwards; the same press used the right power-up (shield bought, dollars 9 → 8) |
+| Power-ups (point 10) | ✅ | `X` → `buyitem1.buyBTN` (chainsaw bought, coins 5,940 → 5,190), `B` → `buyitem2.buyBTN`, `A` → `buyitem3.buyBTN`; logged as `boton poder …: pulsa` |
+| Store (point 10) | ✅ | `Back` → `menu_Hud.shop.shopBtn` opens the drawer, the highlight goes to its EQUIP buttons (not to the invisible sticks any more); `B` closes it with its arrow on the first press (before this, BACK once needed two presses) |
+| Reload (point 6) | ✅ | after shooting with the right stick the clip read 68/90; `LB` (first test build) → `recargar: CPlayer::Reload` → 90/90 a moment later; `R` on the keyboard logs the same |
+| Menus not affected | ✅ | `B` in the pause menu still sends BACK (Confirm pop-up as before), `Start` pauses, menu navigation turns on/off as in 0.4.1 |
+| Sticks at scene start (point 9) | ⚠️ not reproduced | entering a scene with the gamepad as last device, shots every 10–60 frames from the loading screen to gameplay: no stick visible, before or after the change; the change (hide on every frame for 3 s after entering, pausing or resuming) is in place |
+| Highlight vs. buttons (point 2) | ✅ | real cause: after changing the internal resolution at run time (`resize 1920 1080`, `1024 768`), the Flash viewport stayed 1280×720, so the highlight was drawn in the wrong place and a mouse click on a button missed it (a tap at MULTIPLAYER's drawn place did nothing; at its old place it opened). With `SyncViewport`: log `flash: viewport (0, 0) 1280x720 -> 1920x1080`, the highlight sits on CONTINUE/MULTIPLAYER at both sizes and the tap at the drawn place opens MULTIPLAYER. Boxes now use `getBound` when it matches (IoU ≥ 0.75: CONTINUE, the top-left icons, scene cards 1–3) |
+| F1 → Controls | ✅ | new rows *poder izquierda arriba/abajo*, *poder derecha*, *tienda*, *recargar* with their keys and PlayStation names; wider action column, names no longer cut |
+| Test package (`tools\package.ps1 -Clean`) | ✅ | ctest 10/10 inside the script; the packaged `zombiewood.exe` ran the same scene script: `>>` with `A`, reload ×2, power-up, store open and closed with `B` |
+| Royalties (point 1) | **NOT TESTED** | the save shows no royalties panel (`GetBoxOfficeLevel() == 0`), not even 55 h later with `--clock-offset=200000`; the new "look for the button again" path did not trigger in these runs |
+
+NOT TESTED: a physical gamepad, Xbox glyphs, English UI of the new rows (entries added in `i18n.cpp`), the store or
+power-ups while a power-up is in use or empty, macOS, Linux at run time, `internal_follows_window` with a real window
+resize (only the script's `resize`), mouse input after the viewport fix beyond the one tap.
+
+### After the owner's first test (2026-12-24)
+
+The owner tried `0.4.1-issue19-test1` with the DualSense: the on-screen hint next to the weapon and ammo showed `R1`
+(it was the weapon switch), but reload was on `L1`. Asked: reload on `R1`, and a highlight that only covers the
+button's outline instead of a big box. Changed: reload `RB`/`R1` (hint under the ammo counter), weapon `LB`/`L1`, and
+the outline described in BUILD.md (*Highlight outline*). Same PC, simulated input, scratch home with a copy of the save.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `ctest` Windows | ✅ 10/10 | `frontend_nav` 76 checks (contours: square, hole, islands, edge, convex hull), `frontend_input` 19 (first test build's map swapped) |
+| `ctest` Linux, WSL2 Ubuntu 24.04 | ✅ 10/10 | game **not run** on Linux |
+| Reload on `R1` | ✅ | `pad rightshoulder` → `recargar: CPlayer::Reload`; window capture in a scene shows `L1` next to the weapon and `R1` under `90/90` |
+| Weapon on `L1` | **NOT TESTED** | the touch is sent at the weapon icon as before, but the save has a single weapon, so no switch could be seen |
+| Outline, main menu | ✅ | CONTINUE and MULTIPLAYER (tilted cards), the round store button (its touch area is a square twice its size: log `forma de menu_Navigation.StoreBTN_states: 736 celdas dibujadas de 1597 de toque`), coin and dollar `+` circles, envelope icon |
+| Outline, other screens | ✅ | scene cards 3–5 (card 5 under its unlock button: one clean outline), START in the briefing, EQUIP in the scene's store |
+| Fallback | ✅ | slot-machine icon (`SubMenuIcon02`, its art is not drawn by that Character: 4 changed cells) gets its touch-area outline |
+| Test package (`0.4.1-issue19-test2`) | ✅ | ctest 10/10 inside the script; the packaged `zombiewood.exe` measured 16 outlines from the main menu to the scene |
+| Hidden frame | ⚠️ | not presented, by design; with ~6 frames per new button no stutter was noticed in captures, but smoothness was **not judged on a real screen** |
+
+### After the owner's second test (2026-12-24)
+
+The owner tried `0.4.1-issue19-test2` and did not like the yellow outline line; they asked for the game's own pressed
+look (the button darkens) instead. First try, scaling the button's own CxForm from the port: it did not show on
+Multiplayer, the store or START (their timeline rewrites it every frame). A dark translucent shape over the button was
+also rejected. Found in `zombies.swf`: 104 button clips have `focus_in`/`focus_out` labels that look like `pressed`
+(e.g. `BTN_arena`: background ×0.69, icon slightly smaller). Changed to *Selected button* in BUILD.md. Same PC,
+simulated input (`--control` scripts), scratch home with a copy of the save, 1280×720.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `ctest` Windows | ✅ 10/10 | |
+| `ctest` Linux, WSL2 Ubuntu 24.04 | ✅ 10/10 | no warnings in the changed files; game **not run** on Linux |
+| Main menu | ✅ | log `nav: foco en MainMenu.Continue: focus_in del juego`; captures: CONTINUE, then MULTIPLAYER, darker and slightly smaller; the one left behind back to normal |
+| Other buttons with `focus_in` | ✅ | store button (cart region 13 % darker), coin/dollar `+`, `SubMenuIcon02/03`, `Back`, scene cards 3–5 (their own `focus_in` is lighter grey), START in the briefing, `upgrade_popUP.go`, film carousel |
+| Without `focus_in` | ✅ | `equip_btn` of the scene's store (2 frames, no labels): log `oscurecido de focus_in en su CxForm`; capture: the focused EQUIP darker, the previous one restored after moving right |
+| Port fallback shape | ✅ (not reached) | no button in these runs needed it |
+| Press `A`, come back | ✅ | `A` on CONTINUE opens the scene cards with the focus on card 3 in its `focus_in` look; `B` goes to the film carousel, where the centered poster is darkened |
+| `focus_in` again after `released` without changing screen | **NOT TESTED** | every pressed button in the runs changed the screen |
+
+NOT TESTED: a physical gamepad, smoothness on a real screen, macOS, Linux at run time, buttons in `disabled` state
+(wrong for the pause menu, see below).
+
+### After the owner's third test (2026-12-27)
+
+The owner tried `0.4.1-issue19-test3`: right on some screens, wrong when choosing a scene and in the pause menu. Causes:
+(1) the game leaves the pause buttons in `activated` (frame 12 of 13 in `navdump`), and the port did not touch that
+state, so nothing showed; (2) `focus_in` is a different effect per button: START, the scene cards and others blend with
+white. Now `focus_in` is used only where it darkens; the rest are darkened with `setCxForm` (BUILD.md, *Selected
+button*). This also corrects the note above: the first CxForm attempt most likely failed because it did not set the
+pointer at `Character+0x4c`, not because of the timeline. Same PC, simulated input, scratch copies of the save,
+1280×720, `--clock-offset`.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| `ctest` Windows / Linux (WSL2 Ubuntu 24.04) | ✅ 10/10 each | game **not run** on Linux |
+| Pause menu | ✅ | captures: RESTART, SETTINGS and QUIT darker one at a time, the previous one restored; RESUME only in the log |
+| Scene cards | ✅ | captures: cards 1, 3, 4 and 5 (locked, with its price) darker, the previous one restored |
+| START, store, `+`, envelope and slot icons | ✅ | captures: darker, no white blend |
+| CONTINUE, MULTIPLAYER | ✅ | still their own `focus_in` |
+
+NOT TESTED: a physical gamepad, the Level Up and results screens (their buttons follow the same rule), a card's unlock
+button, macOS.
+
+Button hints, same day, from the owner's questions about `L1` and *Create*: in a scene the game loads only the equipped
+weapon (`CWeaponManager` vector: 1 entry in both saves), so `L1` had nothing to switch to; and in the first scenes of a
+new save there is no store, so *Create* did nothing.
+
+| Test | Result | Evidence / notes |
+|---|---|---|
+| Advanced save (scratch copy) | ✅ | no `L1`; `R1`, power-ups, medkit and the Create symbol shown; Create opens the store |
+| New save, first scene (copy of the owner's) | ✅ | only `Options` and `R1`; also while the red damage flash (`menu_Hud.GetHit`) covers the HUD |
+
+NOT TESTED: a scene with more than one weapon, `Share` on a DualShock 4.
+
+### After the owner's test of test5: BUY in the shop's tutorial (2026-12-27)
+
+The owner could not buy the tutorial's weapon with the gamepad. Their log: about 40 presses on `item_3.buy_btn`, all
+touching (900,636) instead of (948,588). Cause, a regression of this branch: the search for a button that moved tested the
+point without seeing through `shopItemList.dragHandler`, took the button as moved and touched the strip that sticks out
+below that layer, where the game ignores it. Fixed with `pad_nav::HitTest(..., through_drag)`.
+
+| Test (copy of the owner's save, simulated gamepad, same presses) | Before (test5) | After |
+|---|---|---|
+| Shop tutorial, `A` on the weapon's BUY | ❌ two presses, still 995 coins | ✅ one press: 995 → 195 coins, weapon equipped, tutorial goes on |
+
+The owner then tested test6 and reported that everything works. They did not list the screens they went through, so the
+items marked NOT TESTED above stay as they are.
