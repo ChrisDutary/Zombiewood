@@ -732,3 +732,23 @@ below that layer, where the game ignores it. Fixed with `pad_nav::HitTest(..., t
 
 The owner then tested test6 and reported that everything works. They did not list the screens they went through, so the
 items marked NOT TESTED above stay as they are.
+
+## 0.4.2 — Windows and Linux packages for the release (2026-12-27)
+
+Built from the 0.4.2 version commit with the optional icon and cursor: `tools/package.ps1 -Clean` and, in WSL2 Ubuntu
+24.04, `tools/package-linux.sh --clean`. After the build only this section was added to the repository. Scratch
+`ZOMBIEWOOD_HOME` folders with **copies** of saves; the gamepad was simulated with `--control`.
+
+| Test | Windows zip | Linux AppImage | Linux tar.gz |
+|---|---|---|---|
+| `ctest` in the packaging script | ✅ 10/10 | ✅ 10/10 | ✅ 10/10 |
+| Zombie cursor embedded, logo video | ✅ | ✅ | ✅ |
+| Main menu, gamepad focus moves | ✅ | ✅ (Daily Jackpot window) | ✅ (Daily Jackpot window) |
+| Enter a scene, pause menu with the gamepad | ✅ | **NOT TESTED** | **NOT TESTED** |
+| Clean exit, code 0 | ✅ | ✅ | ✅ |
+
+Under WSLg the QA command `wshot` (reads the window) ends the game with `D3D12: Removing Device`, exit code 5. The
+published 0.4.1 does the same, so it is not new; `shot` (reads the game's own framebuffer) works. Cause not investigated.
+
+NOT TESTED with these packages: macOS (not built yet), a person playing by hand (the owner tested the Windows test build
+before the version change), native Linux, a physical gamepad on Linux.
