@@ -116,6 +116,11 @@ const std::unordered_map<std::string_view, const char*>& English() {
       {"arma", "weapon"},
       {"pausa", "pause"},
       {"aceptar", "accept"},
+      {"poder izquierda arriba", "power-up top left"},
+      {"poder izquierda abajo", "power-up bottom left"},
+      {"poder derecha", "power-up right"},
+      {"tienda", "store"},
+      {"recargar", "reload"},
       {"Atras (BACK)", "Back (BACK)"},
       {"Tecla Android ", "Android key "},
       // Navegacion de menus con el mando (issue #11)

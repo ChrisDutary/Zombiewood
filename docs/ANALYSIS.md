@@ -621,6 +621,28 @@ The Settings window ignores `KEYCODE_BACK`; its `Popups.Options.Fade.back` butto
 - Daily Jackpot (`Popups.SlotMachine`): `Redeem` (*SPIN!*), `Hand_Lever`, `PayTable`, `btnClose`; after a spin,
   `JackPotWindow.btn_OK`. While its tutorial runs, `btnClose` does not close it until the first spin.
 
+**Scene controls (issue #19).**
+
+- In-scene HUD at 720p: power-up slots `menu_Hud.powerups.buyitem1.buyBTN` (0,168)-(168,288) top left,
+  `buyitem2.buyBTN` (0,312)-(168,432) bottom left, `buyitem3.buyBTN` (1104,168)-(1272,312) right; the scene store
+  `menu_Hud.shop.shopBtn` (552,672)-(792,720), which opens a drawer of `shop.goods.goods_equip.shopItemList` items
+  (input mode 32 while open). The slots change content during a scene (shield, chainsaw, rocket; BUY or USE). The
+  touch sticks are `menu_Hud.myJoystick.stick_bg` (0,456)-(312,720) and `myTrigger.stick_bg` (912,456)-(1248,720),
+  hit-testable even at alpha 0. The intro dialog's `>>` is `menu_IntrosMenu.Skip` (984,624)-(1200,720), so the old
+  `aceptar` place (0.855, 0.930) falls on `myTrigger` once the dialog is gone: the character shot downwards.
+- Reload: the player is `[[ZombiesGame+0x1c4] (CLevel*) + 0x2ac]` (`CPlayer*`, as `GSLevel`'s event handler at
+  `0x5cdacc` reads it). `CPlayer::Reload` (`0x5524c5`) jumps to `CWeaponManager::Reload([player+0x9c])`, which returns
+  for melee weapons or a weapon state (`+8`) other than 0, and otherwise reloads only below a full clip. Calling it
+  between frames reloaded the clip 68/90 → 90/90 with the reload animation.
+- Root viewport: `Root::screenToLogical` converts with the viewport at `Root+0x24..0x30` (`x, y, w, h`, integers),
+  set by `Root::setDisplayViewport` through `RenderFX::setViewport`. `CFlashFX::Update` and `FlashManager::SWFLoadUpdate`
+  set it from the glitch device's current render target (`g_device+8` → `+0xb4`, rectangle at `+0x14..+0x20`), which
+  keeps the size the game started with: after `GL2JNILib.resize(1920, 1080)` the viewport still read 1280×720 and a
+  touch at the drawn place of a button missed it. Rendering is not affected.
+- `Popups`/royalties: `GSMainMenu::SetRevenue` (`0x5a45e5`) shows `MainMenu.royalties.anim.Collect_BTN` (and
+  `menu_Acts.royalties…`) only when `CPlayerManager::GetBoxOfficeLevel() > 0` (`CPlayerManager+0xb4` count, `+0xc0`
+  array). The panel is animated; not seen in the test save, even 55 h later (`--clock-offset=200000`).
+
 ---
 
 ## 10. Threads

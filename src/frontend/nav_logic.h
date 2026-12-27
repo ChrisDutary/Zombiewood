@@ -269,4 +269,171 @@ inline Swipe SwipeFor(Dir d, float cx, float cy, float len) {
   }
 }
 
+
+// ---- Issue #19: contorno de un boton a partir de su mascara de toque ----
+// `m` = cols x rows (fila a fila), 1 donde el test de toques da el boton; muestras en (ox + c*step, oy + r*step).
+// Rellena los huecos (texto, iconos dentro del boton), quita islas pequenas (< 15 % de la mayor) y devuelve los
+// contornos cerrados (marching squares en el umbral 0,5, que cae entre una muestra dentro y otra fuera) suavizados
+// con dos pasadas de Chaikin. Vacio si la mascara no tiene nada.
+struct Pt {
+  float x = 0, y = 0;
+};
+inline std::vector<std::vector<Pt>> MaskContours(std::vector<unsigned char> m, int cols, int rows, float ox, float oy,
+                                                 float step) {
+  std::vector<std::vector<Pt>> out;
+  if (cols <= 0 || rows <= 0 || static_cast<int>(m.size()) != cols * rows) return out;
+  // Con un borde de ceros: asi todo contorno es cerrado.
+  const int W = cols + 2, H = rows + 2;
+  std::vector<unsigned char> g(static_cast<std::size_t>(W * H), 0);
+  for (int r = 0; r < rows; ++r)
+    for (int c = 0; c < cols; ++c) g[static_cast<std::size_t>((r + 1) * W + c + 1)] = m[static_cast<std::size_t>(r * cols + c)] ? 1 : 0;
+  auto at = [&](int r, int c) -> unsigned char& { return g[static_cast<std::size_t>(r * W + c)]; };
+  // Huecos: los ceros que no se alcanzan desde el borde.
+  {
+    std::vector<unsigned char> seen(g.size(), 0);
+    std::vector<int> st{0};
+    seen[0] = 1;
+    while (!st.empty()) {
+      const int i = st.back();
+      st.pop_back();
+      const int r = i / W, c = i % W;
+      const int nb[4][2] = {{r - 1, c}, {r + 1, c}, {r, c - 1}, {r, c + 1}};
+      for (const auto& n : nb) {
+        if (n[0] < 0 || n[1] < 0 || n[0] >= H || n[1] >= W) continue;
+        const int j = n[0] * W + n[1];
+        if (seen[static_cast<std::size_t>(j)] || g[static_cast<std::size_t>(j)]) continue;
+        seen[static_cast<std::size_t>(j)] = 1;
+        st.push_back(j);
+      }
+    }
+    for (std::size_t i = 0; i < g.size(); ++i)
+      if (!g[i] && !seen[i]) g[i] = 1;
+  }
+  // Islas: componentes de unos (vecindad 4); se quedan las de al menos el 15 % de la mayor.
+  {
+    std::vector<int> comp(g.size(), -1);
+    std::vector<int> size;
+    for (std::size_t s0 = 0; s0 < g.size(); ++s0) {
+      if (!g[s0] || comp[s0] >= 0) continue;
+      const int id = static_cast<int>(size.size());
+      size.push_back(0);
+      std::vector<int> st{static_cast<int>(s0)};
+      comp[s0] = id;
+      while (!st.empty()) {
+        const int i = st.back();
+        st.pop_back();
+        ++size.back();
+        const int r = i / W, c = i % W;
+        const int nb[4][2] = {{r - 1, c}, {r + 1, c}, {r, c - 1}, {r, c + 1}};
+        for (const auto& n : nb) {
+          if (n[0] < 0 || n[1] < 0 || n[0] >= H || n[1] >= W) continue;
+          const std::size_t j = static_cast<std::size_t>(n[0] * W + n[1]);
+          if (!g[j] || comp[j] >= 0) continue;
+          comp[j] = id;
+          st.push_back(static_cast<int>(j));
+        }
+      }
+    }
+    if (size.empty()) return out;
+    const int biggest = *std::max_element(size.begin(), size.end());
+    for (std::size_t i = 0; i < g.size(); ++i)
+      if (g[i] && size[static_cast<std::size_t>(comp[i])] * 100 < biggest * 15) g[i] = 0;
+  }
+  // Marching squares. Aristas: horizontal (r,c)-(r,c+1) = 2*(r*W+c); vertical (r,c)-(r+1,c) = 2*(r*W+c)+1.
+  auto hedge = [&](int r, int c) { return 2 * (r * W + c); };
+  auto vedge = [&](int r, int c) { return 2 * (r * W + c) + 1; };
+  std::vector<std::pair<int, int>> segs;
+  for (int r = 0; r + 1 < H; ++r)
+    for (int c = 0; c + 1 < W; ++c) {
+      const int tl = at(r, c), tr = at(r, c + 1), br = at(r + 1, c + 1), bl = at(r + 1, c);
+      const int k = tl * 8 + tr * 4 + br * 2 + bl;
+      const int top = hedge(r, c), bot = hedge(r + 1, c), left = vedge(r, c), right = vedge(r, c + 1);
+      switch (k) {
+        case 1: case 14: segs.emplace_back(left, bot); break;
+        case 2: case 13: segs.emplace_back(bot, right); break;
+        case 3: case 12: segs.emplace_back(left, right); break;
+        case 4: case 11: segs.emplace_back(top, right); break;
+        case 6: case 9: segs.emplace_back(top, bot); break;
+        case 7: case 8: segs.emplace_back(left, top); break;
+        case 5: segs.emplace_back(left, top); segs.emplace_back(bot, right); break;  // sillas: centro dentro
+        case 10: segs.emplace_back(top, right); segs.emplace_back(left, bot); break;
+        default: break;
+      }
+    }
+  auto pos = [&](int e) {
+    const int cell = e / 2, r = cell / W, c = cell % W;
+    const float fr = static_cast<float>(r - 1) + ((e & 1) ? 0.5f : 0.f);
+    const float fc = static_cast<float>(c - 1) + ((e & 1) ? 0.f : 0.5f);
+    return Pt{ox + fc * step, oy + fr * step};
+  };
+  // Unir segmentos por sus aristas (cada arista la comparten dos segmentos).
+  std::vector<std::vector<int>> by_edge(g.size() * 2);
+  for (std::size_t i = 0; i < segs.size(); ++i) {
+    by_edge[static_cast<std::size_t>(segs[i].first)].push_back(static_cast<int>(i));
+    by_edge[static_cast<std::size_t>(segs[i].second)].push_back(static_cast<int>(i));
+  }
+  std::vector<unsigned char> used(segs.size(), 0);
+  for (std::size_t s0 = 0; s0 < segs.size(); ++s0) {
+    if (used[s0]) continue;
+    std::vector<Pt> loop;
+    int cur = static_cast<int>(s0), edge = segs[s0].first;
+    while (cur >= 0 && !used[static_cast<std::size_t>(cur)]) {
+      used[static_cast<std::size_t>(cur)] = 1;
+      loop.push_back(pos(edge));
+      const auto& sg = segs[static_cast<std::size_t>(cur)];
+      edge = sg.first == edge ? sg.second : sg.first;
+      int next = -1;
+      for (int o : by_edge[static_cast<std::size_t>(edge)])
+        if (!used[static_cast<std::size_t>(o)]) next = o;
+      cur = next;
+    }
+    if (loop.size() < 3) continue;
+    for (int it = 0; it < 2; ++it) {  // Chaikin
+      std::vector<Pt> sm;
+      sm.reserve(loop.size() * 2);
+      for (std::size_t i = 0; i < loop.size(); ++i) {
+        const Pt a = loop[i], b = loop[(i + 1) % loop.size()];
+        sm.push_back({0.75f * a.x + 0.25f * b.x, 0.75f * a.y + 0.25f * b.y});
+        sm.push_back({0.25f * a.x + 0.75f * b.x, 0.25f * a.y + 0.75f * b.y});
+      }
+      loop = std::move(sm);
+    }
+    out.push_back(std::move(loop));
+  }
+  return out;
+}
+
+// Envolvente convexa de todos los contornos, con las esquinas redondeadas (dos pasadas de Chaikin): un solo borde
+// limpio alrededor del boton aunque otro elemento le tape un trozo (el UnlockBTN sobre una escena) o su dibujo tenga
+// entrantes. Vacio si hay menos de 3 puntos.
+inline std::vector<Pt> HullOutline(const std::vector<std::vector<Pt>>& loops) {
+  std::vector<Pt> p;
+  for (const auto& l : loops) p.insert(p.end(), l.begin(), l.end());
+  if (p.size() < 3) return {};
+  std::sort(p.begin(), p.end(), [](const Pt& a, const Pt& b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+  auto cross = [](const Pt& o, const Pt& a, const Pt& b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); };
+  std::vector<Pt> h(2 * p.size());
+  std::size_t k = 0;
+  for (std::size_t i = 0; i < p.size(); ++i) {  // monotone chain
+    while (k >= 2 && cross(h[k - 2], h[k - 1], p[i]) <= 0) --k;
+    h[k++] = p[i];
+  }
+  for (std::size_t i = p.size() - 1, t = k + 1; i > 0; --i) {
+    while (k >= t && cross(h[k - 2], h[k - 1], p[i - 1]) <= 0) --k;
+    h[k++] = p[i - 1];
+  }
+  h.resize(k > 1 ? k - 1 : k);
+  if (h.size() < 3) return {};
+  for (int it = 0; it < 2; ++it) {
+    std::vector<Pt> sm;
+    for (std::size_t i = 0; i < h.size(); ++i) {
+      const Pt a = h[i], b = h[(i + 1) % h.size()];
+      sm.push_back({0.75f * a.x + 0.25f * b.x, 0.75f * a.y + 0.25f * b.y});
+      sm.push_back({0.25f * a.x + 0.75f * b.x, 0.25f * a.y + 0.75f * b.y});
+    }
+    h = std::move(sm);
+  }
+  return h;
+}
+
 }  // namespace zw::nav

@@ -59,7 +59,7 @@ std::string PadLabel(const std::string& n, bool ps) {
   const std::pair<const char*, const char*> kPs[] = {  // no static: el idioma del menu puede cambiar en caliente
       {"a", T("Cruz")}, {"b", T("Circulo")}, {"x", T("Cuadrado")}, {"y", T("Triangulo")}, {"leftshoulder", "L1"},
       {"rightshoulder", "R1"}, {"lefttrigger", "L2"}, {"righttrigger", "R2"}, {"leftstick", "L3"},
-      {"rightstick", "R3"}, {"back", "Create"}, {"start", "Options"}, {"guide", "PS"}, {"touchpad", "Touchpad"},
+      {"rightstick", "R3"}, {"back", "Create / Share"}, {"start", "Options"}, {"guide", "PS"}, {"touchpad", "Touchpad"},
       {"dpup", T("Cruceta arriba")}, {"dpdown", T("Cruceta abajo")}, {"dpleft", T("Cruceta izq.")}, {"dpright", T("Cruceta der.")},
       {"misc1", "Mute"}};
   for (const auto& [k, v] : kPs)
@@ -509,7 +509,7 @@ void Menu::DrawControls() {
     ImGui::PopID();
   };
   if (ImGui::BeginTable("ctl", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
-    ImGui::TableSetupColumn(T("Accion"), ImGuiTableColumnFlags_WidthFixed, 170);
+    ImGui::TableSetupColumn(T("Accion"), ImGuiTableColumnFlags_WidthFixed, 240);
     ImGui::TableSetupColumn(T("Teclado"));
     ImGui::TableSetupColumn(T("Mando"));
     ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 130);
@@ -743,6 +743,14 @@ void DrawGlyph(ImDrawList* dl, const ButtonHint& h, float r, float fs) {
         dl->AddTriangle(ImVec2(c.x, c.y - s), ImVec2(c.x - s, c.y + s * 0.8f), ImVec2(c.x + s, c.y + s * 0.8f),
                         IM_COL32(64, 226, 160, 255), 2.5f);
         break;
+      case ButtonHint::PsCreate: {  // el simbolo del DualSense (izquierda del panel tactil): tres rayas sobre el boton
+        const ImU32 col = IM_COL32(235, 235, 235, 255);
+        dl->AddRectFilled(ImVec2(c.x - s * 0.45f, c.y - s * 0.1f), ImVec2(c.x + s * 0.45f, c.y + s * 1.2f), col, s * 0.45f);
+        dl->AddLine(ImVec2(c.x, c.y - s * 0.55f), ImVec2(c.x, c.y - s * 1.3f), col, 2.0f);
+        dl->AddLine(ImVec2(c.x - s * 0.6f, c.y - s * 0.45f), ImVec2(c.x - s * 1.05f, c.y - s * 1.0f), col, 2.0f);
+        dl->AddLine(ImVec2(c.x + s * 0.6f, c.y - s * 0.45f), ImVec2(c.x + s * 1.05f, c.y - s * 1.0f), col, 2.0f);
+        break;
+      }
       default: break;
     }
   }
@@ -754,26 +762,25 @@ void Menu::DrawHints() {
   for (const auto& h : hints_) DrawGlyph(dl, h, 17.0f, 24.0f);  // legibles sobre el HUD (la fuente de ImGui es de 13 px)
 }
 
-// Issue #11: resplandor amarillo-anaranjado que late alrededor del boton enfocado (como el brillo de los botones del
-// juego) y una leyenda pequena abajo a la derecha. Todo con primitivas, sin arte del juego.
+// Issue #11/#19: el boton enfocado se ve un poco oscurecido, como cuando se pulsa (una capa oscura translucida con su
+// forma, o su caja redondeada), y una leyenda pequena abajo a la derecha. Todo con primitivas, sin arte del juego.
 void Menu::DrawNav() {
   ImDrawList* dl = ImGui::GetBackgroundDrawList();
   const double t = ImGui::GetTime();
-  const float pulse = 0.5f + 0.5f * static_cast<float>(std::sin(t * 5.0));  // ~0,8 latidos por segundo
-  const float pad = 4.0f + 3.0f * pulse;
-  const ImVec2 a(nav_.x0 - pad, nav_.y0 - pad), b(nav_.x1 + pad, nav_.y1 + pad);
-  const float round = std::min(18.0f, std::min(b.x - a.x, b.y - a.y) * 0.3f);
-  // Halo: capas cada vez mas anchas y transparentes (naranja), y un borde fino brillante (amarillo).
-  for (int i = 6; i >= 1; --i) {
-    const float g = static_cast<float>(i) * 3.5f;
-    const int alpha = static_cast<int>((90.0f + 110.0f * pulse) / static_cast<float>(i));
-    dl->AddRect(ImVec2(a.x - g, a.y - g), ImVec2(b.x + g, b.y + g), IM_COL32(255, 130, 10, alpha), round + g, 0, 4.0f);
+  const float pulse = 0.5f + 0.5f * static_cast<float>(std::sin(t * 4.0));
+  const ImU32 shade = IM_COL32(0, 0, 0, static_cast<int>(70 + 30 * pulse));
+  if (nav_.box && !nav_.outline.empty()) {
+    std::vector<ImVec2> pts;
+    for (const auto& loop : nav_.outline) {
+      pts.clear();
+      for (const auto& [x, y] : loop) pts.emplace_back(x, y);
+      if (pts.size() >= 3) dl->AddConcavePolyFilled(pts.data(), static_cast<int>(pts.size()), shade);
+    }
+  } else if (nav_.box) {
+    const ImVec2 a(nav_.x0, nav_.y0), b(nav_.x1, nav_.y1);
+    const float round = std::min(18.0f, std::min(b.x - a.x, b.y - a.y) * 0.3f);
+    dl->AddRectFilled(a, b, shade, round);
   }
-  dl->AddRectFilled(a, b, IM_COL32(255, 220, 60, static_cast<int>(22 + 28 * pulse)), round);
-  dl->AddRect(a, b, IM_COL32(255, 225, 50, 255), round, 0, 4.5f);
-
-  dl->AddRect(ImVec2(a.x + 2, a.y + 2), ImVec2(b.x - 2, b.y - 2), IM_COL32(255, 255, 210, static_cast<int>(90 * pulse)), round,
-              0, 1.5f);
 
   if (nav_.legend.empty()) return;
   const ImGuiViewport* vp = ImGui::GetMainViewport();

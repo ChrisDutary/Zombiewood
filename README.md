@@ -143,8 +143,11 @@ virtual touches.
 | Tap (menus, buttons) | left click | — |
 | Move | `W A S D` | left stick |
 | Aim and shoot | arrow keys, or hold right click | right stick |
-| Medkit / weapon / pause / accept | `E` · `Q` · `P` · `Space` | `Y` · `RB`/`X` · `Start` · `A` |
-| Back / game menu | `Esc` · `Tab` | `Back`/`B` · `Guide` |
+| Medkit / weapon / pause / accept | `E` · `Q` · `P` · `Space` | `Y` · `LB` (`L1`) · `Start` · `A` |
+| Reload (in a scene) | `R` | `RB` (`R1`) |
+| Power-ups in a scene: top left · bottom left · right | `1` · `2` · `3` | `X` · `B` · `A` |
+| Store in a scene (bottom centre) | — | `Back` (`Select`, `Create` on PlayStation) |
+| Back / game menu | `Esc` · `Tab` | `Back`/`B` (in menus) · `Guide` |
 | Port menu · screenshot · fullscreen | `F1` · `F12` · `F11` / `Alt+Enter` | — |
 | Game menus: choose · press | — | D-pad or left stick · `A` |
 
@@ -158,13 +161,24 @@ listed but nothing reacts, close Steam/DS4Windows (they can take exclusive contr
 *Driver de mandos* to *Compatibilidad* and restart.
 
 **Navigating the menus with the gamepad (since 0.4.1):** in every menu of the game (also the pause menu, revive, the
-results after a scene and the offers after them), the D-pad or the left stick moves a pulsing yellow highlight between
-the game's buttons, `A` (Cross) presses the highlighted button and `B` (Circle) goes back. Long lists (shop pages,
-movies) scroll when you reach their edge, left and right move the volume sliders, and `L1`/`R1` (`LB`/`RB`) switch the
+results after a scene and the offers after them), the D-pad or the left stick moves the selection between the game's
+buttons (the selected one gets darker), `A` (Cross) presses the highlighted button and `B` (Circle) goes back. Long
+lists (shop pages, movies) scroll when you reach their edge, left and right move the volume sliders, and `L1`/`R1` (`LB`/`RB`) switch the
 shop sections and the Settings pages. The highlight and a small legend only appear while you are using the gamepad
 (the first press shows them); with the mouse or keyboard nothing changes, and inside a scene the controls are the same
 as before. The first highlighted button is never a buy, unlock, confirm or quit button when there are others. Turn it
-off, or remap its buttons (the *Menús / Menus* rows), in **F1 → Controles (Controls)**; key `menu_nav`.
+off, or remap its buttons (the *Menús / Menus* rows), in **F1 → Controles (Controls)**; key
+`menu_nav`. The selected button itself gets darker, as when it is pressed; the port draws no box or line around it.
+
+**Playing a scene with the gamepad (issue #19):** `X`, `B` and `A` use the power-up icons (top left, bottom left,
+right), `Back` (Create on a DualSense, Share on a DualShock 4: the small one left of
+the touchpad) opens the scene's store and `RB`/`R1` reloads the weapon (`R` on the keyboard, which no longer
+switches weapon: that is `Q`/`LB`/`L1`). They only act while you are playing; in the menus and the pause menu `A` and `B`
+keep pressing and going back, and `Start` pauses. A button whose icon is not on screen does nothing and
+shows no hint (the first scenes have no store, and the weapon hint only shows if you carry more than one), and `A` no longer
+touches the aim stick (the character used to shoot downwards). A power-up that costs dollars is bought just as with a
+tap. An older `zombiewood.json` gets the new rows automatically; if you had already given one of their keys or buttons
+to something else, that row is left empty so your choice is kept.
 
 
 ## Configuration

@@ -220,6 +220,10 @@ class GlThread {
 
   // Copia el FBO interno a la ventana (letterbox) y presenta. Solo toca estado GL que restaura.
   void Present() {
+    if (skip_present_) {  // issue #19: frame con un boton oculto para medirlo; la ventana sigue con el anterior
+      skip_present_ = false;
+      return;
+    }
     if (!direct_) {
       GLint draw_fb = 0, read_fb = 0;
       glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fb);
@@ -274,6 +278,7 @@ class GlThread {
 
   // v0.3.0: sticks tactiles (ocultar/mostrar) y ayudas de botones, segun el estado del juego (hud.h).
   void UpdateHud() {
+    pad_nav::SyncViewport(iw_, ih_);  // issue #19: tras cambiar la resolucion interna en marcha
     const hud::GameState gs = hud::Read();
     if (gs.level != last_raw_[0] || gs.loaded != last_raw_[1] || gs.pause_flag != last_raw_[2]) {
       log::Info("hud: estado del juego level=0x{:08x} cargado={} pausa={}", gs.level, gs.loaded, gs.pause_flag);
@@ -293,11 +298,17 @@ class GlThread {
                         (s_.hud_sticks == "auto" && mapper_.last_device() != input::Mapper::Device::Mouse);
       // Al entrar en una escena el HUD Flash se recrea: reaplicar al entrar, al cambiar y cada
       // 0,5 s (tiempo real, no frames: tras la intro de la escena el HUD vuelve a mostrarlos y a 20 fps se notaba).
-      if (!was_in_level_ || hide != sticks_hidden_ || Clock::now() - sticks_applied_ > std::chrono::milliseconds(500)) {
+      // Issue #19: los 3 s siguientes a entrar, pausar o salir de la pausa, en cada frame: el HUD los vuelve a mostrar
+      // al arrancar la escena y entre dos reaplicaciones se veian un momento.
+      const auto now = Clock::now();
+      if (!was_in_level_ || gs.pause_flag != sticks_pause_) sticks_burst_until_ = now + std::chrono::seconds(3);
+      sticks_pause_ = gs.pause_flag;
+      if (!was_in_level_ || hide != sticks_hidden_ || now < sticks_burst_until_ ||
+          now - sticks_applied_ > std::chrono::milliseconds(500)) {
         jni::call_native("Game_nativeXperiaToggleJoysticks", hide ? kSticksHidden : kSticksVisible);
         if (!was_in_level_ || hide != sticks_hidden_) log::Info("hud: sticks tactiles {}", hide ? "ocultos" : "visibles");
         sticks_hidden_ = hide;
-        sticks_applied_ = Clock::now();
+        sticks_applied_ = now;
       }
     }
     if (gs.in_level != was_in_level_) log::Info("hud: {} escena", gs.in_level ? "dentro de" : "fuera de");
@@ -310,12 +321,15 @@ class GlThread {
     std::vector<ButtonHint> hints;
     // Solo jugando: no en los resultados (la escena sigue cargada) ni con un popup encima (revivir).
     const bool playing = (gs.state.empty() || gs.state == "GSLevel") && !ib_menu(pad_nav::InputBehavior());
+    // Issue #19: los botones de escena (poderes, tienda, recargar) solo jugando: en menus y en pausa B sigue siendo Atras.
+    mapper_.SetPlaying(gs.in_level && !gs.paused && !paused_ && playing);
     if (s_.button_hints && gs.in_level && !gs.paused && !paused_ && playing) {
       const bool pad = mapper_.last_device() == input::Mapper::Device::Gamepad;
       const bool ps = pad && PlayStationConnected();
       const float off = 0.075f * rh_;  // la insignia va junto al boton, hacia el centro de la pantalla, sin taparlo
       for (const auto& src : mapper_.HintSources()) {
         if (src.name == "aceptar") continue;  // solo aparece en dialogos
+        if (!HintUseful(src, gs)) continue;
         ButtonHint h;
         h.x = rx_ + src.x * rw_ + (src.x < 0.5f ? off : -off);
         h.y = ry_ + src.y * rh_ + (src.y < 0.5f ? off : -off);
@@ -334,15 +348,93 @@ class GlThread {
     UpdateNav(gs);
   }
 
+  // Issue #19: la ayuda de un boton solo se ve si ahora hace algo. "arma": el juego rota entre las armas cargadas
+  // (CWeaponManager::CycleToNextWeapon, vector en +0x1c/+0x20) y en una escena normal solo carga la equipada. Los que
+  // tocan un icono del HUD: si hay un boton del juego debajo (se mira 4 veces por segundo).
+  bool HintUseful(const input::Mapper::HintSource& src, const hud::GameState& gs) {
+    if (src.name == "arma") return WeaponCount(gs) > 1;
+    if (src.name != "botiquin" && src.name != "tienda" && src.name.rfind("poder", 0) != 0) return true;
+    auto& st = hint_seen_[src.name];
+    const auto now = Clock::now();
+    if (now >= st.next) {
+      float alpha = 0;
+      const std::string path = HudButtonAt(src.x, src.y, &alpha);
+      // menu_Hud.GetHit: el destello rojo al recibir un golpe tapa el HUD un momento; se queda como estaba.
+      const bool flash = path.find("GetHit") != std::string::npos;
+      const bool there = !pad_nav::Ready() || (flash ? st.there : !path.empty() && alpha > 0.1f &&
+                                                                            path.find("tutorial") == std::string::npos);
+      if (there != st.there || st.next == Clock::time_point{})
+        log::Info("ayuda {}: {} ({} alfa {:.2f})", src.name, there ? "visible" : "oculta", path.empty() ? "-" : path, alpha);
+      st = {there, now + std::chrono::milliseconds(250)};
+    }
+    return st.there;
+  }
+
+  // Armas entre las que puede cambiar el jugador (CLevel+0x2ac CPlayer*, +0x9c CWeaponManager*), 0 si no se sabe.
+  int WeaponCount(const hud::GameState& gs) {
+    int n = 0;
+    if (gs.level && GuestMemory::IsMapped(gs.level + 0x2ac, 4)) {
+      const std::uint32_t player = mem::R32(gs.level + 0x2ac);
+      const std::uint32_t mgr = player && GuestMemory::IsMapped(player + 0x9c, 4) ? mem::R32(player + 0x9c) : 0;
+      if (mgr && GuestMemory::IsMapped(mgr + 0x1c, 8)) {
+        const std::uint32_t begin = mem::R32(mgr + 0x1c), end = mem::R32(mgr + 0x20);
+        if (begin && end > begin && end - begin <= 4 * 256) n = static_cast<int>((end - begin) / 4);
+      }
+    }
+    if (n != weapon_count_) log::Info("hud: armas del jugador en la escena: {}", n);
+    return weapon_count_ = n;
+  }
+
+  // Ruta del boton del HUD bajo (x, y) (0..1), o vacia: ni nada ni los sticks tactiles invisibles.
+  std::string HudButtonAt(float x, float y, float* alpha = nullptr) const {
+    const std::uint32_t ch = pad_nav::HitTest(x * static_cast<float>(iw_), y * static_cast<float>(ih_));
+    std::string path = ch ? pad_nav::PathOf(ch) : std::string();
+    if (alpha) *alpha = pad_nav::AlphaOf(ch);
+    for (const char* stick : {"stick_bg", "myTrigger", "myJoystick"})
+      if (path.find(stick) != std::string::npos) return {};
+    return path;
+  }
+
   static void SetPadGlyph(ButtonHint& h, SDL_GameControllerButton b, bool ps) {
     if (ps && b == SDL_CONTROLLER_BUTTON_A) h.glyph = ButtonHint::PsCross;
     else if (ps && b == SDL_CONTROLLER_BUTTON_B) h.glyph = ButtonHint::PsCircle;
     else if (ps && b == SDL_CONTROLLER_BUTTON_X) h.glyph = ButtonHint::PsSquare;
     else if (ps && b == SDL_CONTROLLER_BUTTON_Y) h.glyph = ButtonHint::PsTriangle;
+    else if (ps && b == SDL_CONTROLLER_BUTTON_BACK && !OldPlayStationConnected()) h.glyph = ButtonHint::PsCreate;
     else {
       h.glyph = ButtonHint::PadText;
       h.text = PadButtonText(b, ps);
     }
+  }
+
+  // ---- issue #19: botones de escena del mando ----
+  // La puerta: "aceptar" y los botones de escena tocan su sitio solo si ahi hay un boton del juego. Sin eso, A en plena
+  // escena tocaba el stick de apuntar (el ">>" de la intro esta en el mismo sitio) y el personaje disparaba hacia abajo,
+  // y un poder sin icono tocaria el suelo. Recargar llama a CPlayer::Reload, como el manejador de GSLevel.
+  void InitSceneButtons() {
+    reload_fn_ = loader::FindSymbol("_ZN7CPlayer6ReloadEv");
+    mapper_.SetButtonGate([this](const std::string& name, float x, float y) {
+      if (x < 0 || !pad_nav::Ready()) return true;
+      // "aceptar" fuera de la escena (menus, dialogos de toca-para-seguir) no se toca: alli debe pulsar siempre.
+      if (name == "aceptar" ? !mapper_.playing() : (name.rfind("poder", 0) != 0 && name != "tienda")) return true;
+      const std::string path = HudButtonAt(x, y);
+      const bool ok = !path.empty();
+      log::Info("boton {}: {} ({})", name, ok ? "pulsa" : "nada debajo", path.empty() ? "-" : path);
+      return ok;
+    });
+    mapper_.SetActionHandler([this](const std::string& action) {
+      if (action != "reload") return;
+      const hud::GameState gs = hud::Read();
+      if (!reload_fn_ || !gs.in_level || !gs.level || !GuestMemory::IsMapped(gs.level + 0x2ac, 4)) return;
+      const std::uint32_t player = mem::R32(gs.level + 0x2ac);  // CLevel+0x2ac: CPlayer* (GSLevel lo lee ahi)
+      if (!player || !GuestMemory::IsMapped(player + 0x9c, 4)) return;
+      try {
+        call_guest<void>(reload_fn_, player);
+        log::Info("recargar: CPlayer::Reload");
+      } catch (const GuestFault& f) {
+        log::Warn("recargar: fallo del guest: {}", f.what());
+      }
+    });
   }
 
   // ---- issue #11: navegacion de los menus del juego con el mando ----
@@ -377,6 +469,8 @@ class GlThread {
         nav_settle_ = 0;
         nav_focus_ = -1;
         nav_visible_ = false;
+        ResetNavShape();
+        pad_nav::FocusOut(nav_gfocus_);
         menu_.SetNavHighlight({});
       }
       return;
@@ -417,14 +511,33 @@ class GlThread {
     }
 
     NavHighlight hl;
+    if (nav_focus_ < 0 || nav_scroll_.active) pad_nav::FocusOut(nav_gfocus_);
     if (nav_focus_ >= 0 && !nav_scroll_.active) {
       const auto& t = nav_targets_[static_cast<std::size_t>(nav_focus_)];
       const float sx = static_cast<float>(rw_) / iw_, sy = static_cast<float>(rh_) / ih_;
-      hl.visible = true;
+      // Issue #19: el boton enfocado muestra su propio estado de seleccion (la etiqueta focus_in de su clip: el mismo
+      // aspecto que al pulsarlo) si oscurece, o el mismo oscurecido en su color; si nada va, la forma oscurecida del port.
+      const bool native = t.kind != pad_nav::Target::Kind::List && pad_nav::FocusIn(nav_gfocus_, t.ch);
+      if (native) pad_nav::FocusKeep(nav_gfocus_);
+      else if (t.kind == pad_nav::Target::Kind::List) pad_nav::FocusOut(nav_gfocus_);
+      if (t.ch != nav_gfocus_logged_) {
+        log::Info("nav: foco en {}: {}", t.path,
+                  !native ? std::string("resaltado del port")
+                  : nav_gfocus_.tinted ? std::string("oscurecido de focus_in en su CxForm")
+                                       : "focus_in del juego (" + nav_gfocus_.path + ")");
+        nav_gfocus_logged_ = t.ch;
+      }
+      hl.box = !native;
+      hl.visible = native || UpdateNavShape(t);
       hl.x0 = rx_ + t.x0 * sx;
       hl.y0 = ry_ + t.y0 * sy;
       hl.x1 = rx_ + t.x1 * sx;
       hl.y1 = ry_ + t.y1 * sy;
+      if (!native && nav_outline_ch_ == t.ch)
+        for (const auto& loop : nav_outline_) {
+          auto& o = hl.outline.emplace_back();
+          for (const auto& p : loop) o.emplace_back(rx_ + p.x * sx, ry_ + p.y * sy);
+        }
       const bool ps = PlayStationConnected();
       auto add = [&](int button, const char* text) {
         if (button < 0) return;
@@ -440,6 +553,141 @@ class GlThread {
       }
     }
     menu_.SetNavHighlight(std::move(hl));
+  }
+
+  // Issue #19: contorno del boton enfocado en vez de su caja. Dos pasos: (1) pad_nav::ShapeScanner, unos frames, da la
+  // forma de sus dibujos o de su area de toque; (2) se mide lo que de verdad dibuja: la imagen de este frame contra la
+  // del siguiente con el boton oculto (Character+0x9f solo durante ese step, y ese frame no se presenta: la
+  // ventana repite el anterior), limitado a la forma de (1) para no coger lo que se anima alrededor. Sirve para los
+  // botones cuya area de toque es mucho mayor que el dibujo (la tienda, los "+" de la barra). Se rehace al cambiar el
+  // foco o la caja. false hasta tener la forma de un boton nuevo (~6 frames): asi no se ve antes el rectangulo grande.
+  bool UpdateNavShape(const pad_nav::Target& t) {
+    if (t.kind != pad_nav::Target::Kind::Button) {
+      ResetNavShape();
+      return true;
+    }
+    const nav::Box& b = nav_shape_for_box_;
+    const bool same_box = std::abs(t.x0 - b.x0) < 3 && std::abs(t.y0 - b.y0) < 3 && std::abs(t.x1 - b.x1) < 3 &&
+                          std::abs(t.y1 - b.y1) < 3;
+    const bool tried = nav_shape_for_ == t.ch && same_box;  // ya hay forma (o se vio que no la hay) de este boton
+    if ((nav_shape_.active() && nav_shape_.ch() != t.ch) || (cap_ != Cap::None && cap_ch_ != t.ch)) {
+      nav_shape_.Reset();  // el foco se movio a medias
+      cap_ = Cap::None;
+    }
+    if (!nav_shape_.active() && cap_ == Cap::None && !tried) {
+      nav_shape_.Start(t.ch, t.x0, t.y0, t.x1, t.y1, iw_, ih_);
+      nav_shape_box_ = {t.x0, t.y0, t.x1, t.y1};
+    }
+    if (nav_shape_.active() && nav_shape_.Step(400)) {
+      cap_mask_ = nav_shape_.mask();
+      cap_cols_ = nav_shape_.cols();
+      cap_rows_ = nav_shape_.rows();
+      cap_ox_ = nav_shape_.ox();
+      cap_oy_ = nav_shape_.oy();
+      cap_step_ = nav_shape_.step();
+      cap_ch_ = t.ch;
+      cap_path_ = t.path;
+      nav_shape_.Reset();
+      const auto cells = std::count(cap_mask_.begin(), cap_mask_.end(), static_cast<unsigned char>(1));
+      if (cells >= 4 && !t.path.empty()) {
+        cap_x0_ = std::clamp(static_cast<int>(cap_ox_ - cap_step_ / 2), 0, iw_ - 1);
+        cap_y0_ = std::clamp(static_cast<int>(cap_oy_ - cap_step_ / 2), 0, ih_ - 1);
+        const int x1 = std::clamp(static_cast<int>(cap_ox_ + (static_cast<float>(cap_cols_) - 0.5f) * cap_step_) + 1, 1, iw_);
+        const int y1 = std::clamp(static_cast<int>(cap_oy_ + (static_cast<float>(cap_rows_) - 0.5f) * cap_step_) + 1, 1, ih_);
+        cap_w_ = std::max(0, x1 - cap_x0_);
+        cap_h_ = std::max(0, y1 - cap_y0_);
+        if (cap_w_ > 0 && cap_h_ > 0) {
+          ReadRegion(cap_a_);  // este frame, con el boton
+          cap_ = Cap::Hide;
+        }
+      }
+      if (cap_ == Cap::None) FinishNavShape({});
+    }
+    return nav_shape_for_ == t.ch;
+  }
+
+  void ResetNavShape() {
+    nav_shape_.Reset();
+    cap_ = Cap::None;
+    nav_outline_.clear();
+    nav_outline_ch_ = nav_shape_for_ = 0;
+  }
+
+  void ReadRegion(std::vector<std::uint8_t>& px) {
+    px.assign(static_cast<std::size_t>(cap_w_) * cap_h_ * 4, 0);
+    GLint read_fb = 0, pack = 4;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fb);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &pack);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, direct_ ? 0 : fbo_);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(cap_x0_, ih_ - (cap_y0_ + cap_h_), cap_w_, cap_h_, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, pack);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(read_fb));
+  }
+
+  // Antes del step: ocultar el boton (si no hay un toque del mando en curso, que caeria sobre el boton oculto).
+  void NavCaptureBeforeStep() {
+    if (cap_ != Cap::Hide || !nav_gesture_.empty()) return;
+    if (pad_nav::HideCharacter(cap_ch_, cap_path_, cap_vtable_)) cap_ = Cap::Hidden;
+    else FinishNavShape({});
+  }
+  // Despues del step: leer el frame sin el boton, volver a mostrarlo y no presentar este frame.
+  void NavCaptureAfterStep() {
+    if (cap_ != Cap::Hidden) return;
+    std::vector<std::uint8_t> b;
+    ReadRegion(b);
+    pad_nav::ShowCharacter(cap_ch_, cap_vtable_);
+    skip_present_ = true;
+    FinishNavShape(b);
+  }
+
+  // Mascara final: lo que cambia al ocultar el boton (si da algo), dentro de la forma del paso 1 ampliada una celda.
+  void FinishNavShape(const std::vector<std::uint8_t>& hidden) {
+    cap_ = Cap::None;
+    std::vector<unsigned char> m = cap_mask_;
+    if (!hidden.empty() && hidden.size() == cap_a_.size()) {
+      std::vector<unsigned char> d(m.size(), 0);
+      for (int r = 0; r < cap_rows_; ++r)
+        for (int c = 0; c < cap_cols_; ++c) {
+          bool near = false;  // dentro de la forma, o junto a ella
+          for (int dr = -1; dr <= 1 && !near; ++dr)
+            for (int dc = -1; dc <= 1 && !near; ++dc) {
+              const int rr = r + dr, cc = c + dc;
+              near = rr >= 0 && cc >= 0 && rr < cap_rows_ && cc < cap_cols_ && cap_mask_[static_cast<std::size_t>(rr * cap_cols_ + cc)];
+            }
+          if (!near) continue;
+          const float cx = cap_ox_ + static_cast<float>(c) * cap_step_, cy = cap_oy_ + static_cast<float>(r) * cap_step_;
+          const int bx0 = std::max(0, static_cast<int>(cx - cap_step_ / 2) - cap_x0_);
+          const int by0 = std::max(0, static_cast<int>(cy - cap_step_ / 2) - cap_y0_);
+          const int bx1 = std::min(cap_w_, static_cast<int>(cx + cap_step_ / 2) - cap_x0_ + 1);
+          const int by1 = std::min(cap_h_, static_cast<int>(cy + cap_step_ / 2) - cap_y0_ + 1);
+          int n = 0, on = 0;
+          for (int y = by0; y < by1; ++y)
+            for (int x = bx0; x < bx1; ++x) {
+              const std::size_t k = (static_cast<std::size_t>(cap_h_ - 1 - y) * cap_w_ + x) * 4;  // filas de abajo arriba
+              int dmax = 0;
+              for (int ch = 0; ch < 3; ++ch) dmax = std::max(dmax, std::abs(int{cap_a_[k + ch]} - int{hidden[k + ch]}));
+              ++n;
+              on += dmax > 28;
+            }
+          if (n > 0 && on * 100 >= n * 35) d[static_cast<std::size_t>(r * cap_cols_ + c)] = 1;
+        }
+      const auto dn = std::count(d.begin(), d.end(), static_cast<unsigned char>(1));
+      const auto tn = std::count(cap_mask_.begin(), cap_mask_.end(), static_cast<unsigned char>(1));
+      // Casi nada: el dibujo no es de este Character (iconos de SubMenus: el boton es una zona invisible) o solo se
+      // movio algo animado; entonces la forma del paso 1.
+      if (dn >= 4 && dn * 100 >= tn * 5) m = std::move(d);
+      log::Info("nav: forma de {}: {} celdas dibujadas de {} de toque", cap_path_, dn,
+                std::count(cap_mask_.begin(), cap_mask_.end(), static_cast<unsigned char>(1)));
+    }
+    const auto cells = std::count(m.begin(), m.end(), static_cast<unsigned char>(1));
+    nav_outline_.clear();
+    if (cells >= 4)
+      if (auto hull = nav::HullOutline(nav::MaskContours(m, cap_cols_, cap_rows_, cap_ox_, cap_oy_, cap_step_)); !hull.empty())
+        nav_outline_.push_back(std::move(hull));
+    nav_shape_for_ = cap_ch_;
+    nav_shape_for_box_ = nav_shape_box_;
+    nav_outline_ch_ = nav_outline_.empty() ? 0 : cap_ch_;  // sin forma: el rectangulo
   }
 
   std::vector<nav::Box> NavBoxes() const {
@@ -569,7 +817,28 @@ class GlThread {
 
   // Toca un elemento como un dedo: abajo ahora, arriba 3 frames despues.
   void NavTap(const pad_nav::Target& t, const char* why) {
-    const int x = static_cast<int>(t.hx), y = static_cast<int>(t.hy);
+    int x = static_cast<int>(t.hx), y = static_cast<int>(t.hy);
+    // Issue #19: el punto es de la ultima pasada; un boton animado (Collect de las regalias) puede haberse movido y el
+    // toque caia al lado (habia que pulsar A varias veces). Si ya no esta ahi, buscarlo cerca, del centro hacia fuera.
+    // Atravesando dragHandler: en la tienda tapa los botones y, sin eso, los de abajo se tocaban en el borde que
+    // asoma por debajo de la capa, donde el juego no hace nada (no se podia comprar).
+    if (t.kind == pad_nav::Target::Kind::Button && pad_nav::HitTest(t.hx, t.hy, true) != t.ch) {
+      constexpr int kStep = 12, kRings = 8;
+      bool found = false;
+      for (int r = 1; r <= kRings && !found; ++r)
+        for (int dy = -r; dy <= r && !found; ++dy)
+          for (int dx = -r; dx <= r && !found; ++dx) {
+            if (std::max(std::abs(dx), std::abs(dy)) != r) continue;  // solo el anillo r
+            const int px = x + dx * kStep, py = y + dy * kStep;
+            if (px < 0 || py < 0 || px >= iw_ || py >= ih_) continue;
+            if (pad_nav::HitTest(static_cast<float>(px), static_cast<float>(py), true) == t.ch) {
+              log::Info("nav: {} se movio: toque en ({}, {}) en vez de ({}, {})", t.path, px, py, x, y);
+              x = px;
+              y = py;
+              found = true;
+            }
+          }
+    }
     if (StartNavGesture({{x, y}, {x, y}, {x, y}, {x, y}})) log::Info("nav: {} {} -> toque ({}, {})", why, t.path, x, y);
   }
 
@@ -647,6 +916,15 @@ class GlThread {
     if (!nav_visible_ || !mapper_.nav_mode()) return false;
     static constexpr std::string_view kNames[] = {"back", "btnback", "btn_back", "backbtn", "close", "btnclose",
                                                   "btn_close", "closebtn", "btncancel", "cancel"};
+    // Issue #19: la tienda de la escena (menu_Hud.shop) se cierra con su propia flecha (shopBtn); BACK no siempre la
+    // cerraba (a veces hacia falta pulsar B dos veces).
+    const auto is = [](const pad_nav::Target& t, std::string_view p) { return t.path.compare(0, p.size(), p) == 0; };
+    if (std::any_of(nav_targets_.begin(), nav_targets_.end(), [&](const auto& t) { return is(t, "menu_Hud.shop.goods"); }))
+      for (const auto& t : nav_targets_)
+        if (t.path == "menu_Hud.shop.shopBtn") {
+          NavTap(t, "atras");
+          return true;
+        }
     for (const auto& t : nav_targets_) {
       std::string last = t.path.substr(t.path.rfind('.') + 1);
       for (auto& ch : last) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -726,6 +1004,16 @@ class GlThread {
     return false;
   }
 
+  // PS4/PS3: su boton Back lleva el nombre escrito (SHARE / SELECT); el del DualSense solo un simbolo (Create).
+  static bool OldPlayStationConnected() {
+    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+      if (!SDL_IsGameController(i)) continue;
+      const auto t = SDL_GameControllerTypeForIndex(i);
+      if (t == SDL_CONTROLLER_TYPE_PS3 || t == SDL_CONTROLLER_TYPE_PS4) return true;
+    }
+    return false;
+  }
+
   static std::string PadButtonText(SDL_GameControllerButton b, bool ps) {
     switch (b) {
       case SDL_CONTROLLER_BUTTON_A: return "A";
@@ -735,7 +1023,7 @@ class GlThread {
       case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return ps ? "L1" : "LB";
       case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return ps ? "R1" : "RB";
       case SDL_CONTROLLER_BUTTON_START: return ps ? "Options" : "Start";
-      case SDL_CONTROLLER_BUTTON_BACK: return ps ? "Create" : "View";
+      case SDL_CONTROLLER_BUTTON_BACK: return ps ? "Share" : "View";
       case SDL_CONTROLLER_BUTTON_LEFTSTICK: return ps ? "L3" : "LS";
       case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return ps ? "R3" : "RS";
       default: {
@@ -862,6 +1150,8 @@ class GlThread {
     const auto& targets = scan.result();
     const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
     log::Info("navdump {}: {} elementos, paso {} px, {:.1f} ms", name, targets.size(), step, ms);
+    if (int vx, vy, vw, vh; pad_nav::Viewport(vx, vy, vw, vh))
+      log::Info("navdump {}: viewport Flash ({}, {}) {}x{}, interno {}x{}", name, vx, vy, vw, vh, iw_, ih_);
     for (std::size_t i = 0; i < targets.size(); ++i) {
       const auto& t = targets[i];
       log::Info("  [{}] {} ({}) caja ({:.0f},{:.0f})-({:.0f},{:.0f}) puntos {} alfa {:.2f} frame {}{} ch=0x{:08x}", i, t.path,
@@ -1048,6 +1338,7 @@ class GlThread {
     });
     online_ui::Init();  // v0.4.0 (issue #3): funciones en linea
     pad_nav::Init();    // issue #11: navegacion de menus con el mando
+    InitSceneButtons();  // issue #19
     log::Info("bucle de juego: {}x{} interno, ventana {}x{}, vsync {}, limite {} fps", iw_, ih_, dw_, dh_, s_.vsync, s_.fps_limit);
   }
 
@@ -1286,10 +1577,12 @@ class GlThread {
       // v0.4.0: ocultar los botones en linea antes de que el juego dibuje el frame (lo vuelve a mostrar a veces).
       online_ui::Update(s_.hide_online);
 
+      NavCaptureBeforeStep();  // issue #19
       const auto t0 = Clock::now();
       jni::call_native("GL2JNILib_step");
       const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
       ++frame_;
+      NavCaptureAfterStep();
       UpdateHud();
       if (frame_ % 300 == 0) {  // ~5 s: registrar cortes de audio nuevos (diagnostico del audio "lageado")
         const uint64_t u = audio::underrun_count();
@@ -1424,7 +1717,30 @@ class GlThread {
   static constexpr int kSticksVisible = 0, kSticksHidden = 1;
   bool was_in_level_ = false, sticks_hidden_ = false;
   // issue #11
+  std::uint32_t reload_fn_ = 0;
   pad_nav::Scanner nav_scan_;
+  pad_nav::ShapeScanner nav_shape_;
+  struct HintSeen {
+    bool there = false;
+    Clock::time_point next{};
+  };
+  std::map<std::string, HintSeen> hint_seen_;  // issue #19: ayudas con boton debajo
+  int weapon_count_ = -1;
+  pad_nav::Focus nav_gfocus_;  // issue #19: boton con su estado focus_in puesto
+  std::uint32_t nav_gfocus_logged_ = 0;
+  // issue #19: forma del boton enfocado
+  std::vector<std::vector<nav::Pt>> nav_outline_;
+  std::uint32_t nav_outline_ch_ = 0, nav_shape_for_ = 0;
+  nav::Box nav_shape_for_box_{}, nav_shape_box_{};
+  enum class Cap { None, Hide, Hidden };  // medida de lo que dibuja el boton (UpdateNavShape)
+  Cap cap_ = Cap::None;
+  std::uint32_t cap_ch_ = 0, cap_vtable_ = 0;
+  std::string cap_path_;
+  std::vector<unsigned char> cap_mask_;
+  std::vector<std::uint8_t> cap_a_;
+  int cap_cols_ = 0, cap_rows_ = 0, cap_x0_ = 0, cap_y0_ = 0, cap_w_ = 0, cap_h_ = 0;
+  float cap_ox_ = 0, cap_oy_ = 0, cap_step_ = 1;
+  bool skip_present_ = false;
   std::vector<pad_nav::Target> nav_targets_;
   int nav_focus_ = -1, nav_settle_ = 0;
   std::vector<pad_nav::ListArea> nav_lists_;
@@ -1449,6 +1765,8 @@ class GlThread {
   unsigned last_daily_[3] = {~0u, ~0u, ~0u};
   bool saved_on_quit_ = false;
   Clock::time_point sticks_applied_{};
+  Clock::time_point sticks_burst_until_{};
+  unsigned sticks_pause_ = 0;
   Clock::time_point next_frame_;
   std::deque<std::string> cmds_;
   Clock::time_point wait_until_{};
