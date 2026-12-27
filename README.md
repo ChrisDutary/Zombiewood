@@ -170,7 +170,7 @@ as before. The first highlighted button is never a buy, unlock, confirm or quit 
 off, or remap its buttons (the *Menús / Menus* rows), in **F1 → Controles (Controls)**; key
 `menu_nav`. The selected button itself gets darker, as when it is pressed; the port draws no box or line around it.
 
-**Playing a scene with the gamepad (issue #19):** `X`, `B` and `A` use the power-up icons (top left, bottom left,
+**Playing a scene with the gamepad (since 0.4.2):** `X`, `B` and `A` use the power-up icons (top left, bottom left,
 right), `Back` (Create on a DualSense, Share on a DualShock 4: the small one left of
 the touchpad) opens the scene's store and `RB`/`R1` reloads the weapon (`R` on the keyboard, which no longer
 switches weapon: that is `Q`/`LB`/`L1`). They only act while you are playing; in the menus and the pause menu `A` and `B`

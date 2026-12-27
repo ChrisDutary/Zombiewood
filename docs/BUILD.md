@@ -486,8 +486,8 @@ that console, so the output of `--install`, `--load-only`, etc. still shows ther
 `zw_core` (log/config/paths/platform), `zw_installer` (T9: APK → data, zlib + a built-in SHA-256), `zw_loader`, `zw_cpu` (+ `zw_cpu_deps` =
 dynarmic), `zw_hle_libc`, `zw_hle_gles`, `zw_hle_audio`, `zw_jni`, `zw_frontend` (SDL2 window + GLES context, startup,
 GL thread, input; T9: wizard, ImGui menu, Media Foundation videos, save backups; 0.2.0: cursor) and the `zombiewood`
-executable. `ctest`: 9 tests, including `installer` (synthetic APKs, does not need the game data) and `frontend_nav`
-(the gamepad menu navigation geometry, `tests/frontend/`). zlib comes from
+executable. `ctest`: 10 tests, including `installer` (synthetic APKs, does not need the game data) and `frontend_nav`
+(the gamepad menu navigation geometry) and `frontend_input` (saved control maps, both in `tests/frontend/`). zlib comes from
 
 vcpkg (declared in `vcpkg.json`, `find_package(ZLIB)`).
 

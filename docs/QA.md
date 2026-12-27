@@ -618,7 +618,7 @@ stick (only the D-pad was injected; the stick shares the same path, `StickDir` i
 keyboard bindings for `menu_nav`, a vertical scrolling list (none found in the game's menus; handled by the same code),
 Linux and macOS at run time, resolutions other than 1280×720.
 
-## Unreleased — scene buttons, reload, highlight (issue #19, 2026-12-24)
+## 0.4.2 — scene buttons, reload, highlight (issue #19, 2026-12-24)
 
 Windows 11 Home (same PC), build tree of `fix/issue19-gamepad` (`win-release`), scratch `ZOMBIEWOOD_HOME` with the
 data and a **copy** of the test save. Gamepad input was **simulated** (`--control` `pad`/`axis` lines into
